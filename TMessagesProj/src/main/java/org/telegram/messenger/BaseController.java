@@ -1,5 +1,6 @@
 package org.telegram.messenger;
 
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.Components.Paint.PersistColorPalette;
 
@@ -87,5 +88,9 @@ public class BaseController {
 
     protected final MemberRequestsController getMemberRequestsController() {
         return parentAccountInstance.getMemberRequestsController();
+    }
+
+    protected final SupportController getSupportController() {
+        return parentAccountInstance.getSupportController();
     }
 }

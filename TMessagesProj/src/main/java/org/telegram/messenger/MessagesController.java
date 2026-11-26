@@ -60,6 +60,7 @@ import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.support.LongSparseLongArray;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
 import org.telegram.messenger.voip.GroupCallMessagesController;
 import org.telegram.messenger.voip.VoIPDebugToSend;
@@ -4391,6 +4392,7 @@ public class MessagesController extends BaseController implements NotificationCe
         getSavedMessagesController().cleanup();
         GramWallet.cleanup(currentAccount);
         org.telegram.ui.Wallet.GramWalletStaking.cleanup(currentAccount);
+        SupportController.cleanup(currentAccount);
         if (storiesController != null) {
             storiesController.cleanup();
         }

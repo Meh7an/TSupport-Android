@@ -2905,6 +2905,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             for (String emoji : messagesController.diceEmojies) {
                 accountInstance.getMediaDataController().loadStickersByEmojiOrName(emoji, true, true);
             }
+            accountInstance.getSupportController().startBackgroundTasks();
             dialogsLoaded[currentAccount] = true;
         }
     }

@@ -2,6 +2,7 @@ package org.telegram.messenger;
 
 import android.content.SharedPreferences;
 
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.Components.Paint.PersistColorPalette;
 
@@ -100,6 +101,10 @@ public class AccountInstance {
 
     public MemberRequestsController getMemberRequestsController() {
         return MemberRequestsController.getInstance(currentAccount);
+    }
+
+    public SupportController getSupportController() {
+        return SupportController.getInstance(currentAccount);
     }
 
     public int getCurrentAccount() {
