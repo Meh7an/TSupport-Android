@@ -1,7 +1,9 @@
 package org.telegram.messenger.supportmode;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BaseController;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 
@@ -28,12 +30,15 @@ public class SupportController extends BaseController {
         if (local != null) {
             local.reset();
         }
+        SupportSettingsPreferences.delete(accountNum);
     }
 
     private final Object sync = new Object();
     private boolean decided;
     private boolean active;
     private boolean backgroundTasksStarted;
+    private SupportSettingsPreferences settingsPreferences;
+    private SupportSettings settings;
 
     public SupportController(int accountNum) {
         super(accountNum);
@@ -54,6 +59,24 @@ public class SupportController extends BaseController {
         }
     }
 
+    public SupportSettings getSettings() {
+        if (!isActive()) {
+            return null;
+        }
+        synchronized (sync) {
+            if (settings == null) {
+                settingsPreferences = new SupportSettingsPreferences(currentAccount);
+                settings = new SupportSettings(settingsPreferences, key -> AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.supportSettingsDidChange, key)));
+            }
+            return settings;
+        }
+    }
+
+    public boolean sendsAllSilently() {
+        final SupportSettings local = getSettings();
+        return local != null && local.isSendAllSilently();
+    }
+
     public void startBackgroundTasks() {
         if (!isActive()) {
             return;
@@ -72,6 +95,11 @@ public class SupportController extends BaseController {
             decided = false;
             active = false;
             backgroundTasksStarted = false;
+            if (settingsPreferences != null) {
+                settingsPreferences.clear();
+            }
+            settingsPreferences = null;
+            settings = null;
         }
         FileLog.d("SupportController account " + currentAccount + " reset");
     }
