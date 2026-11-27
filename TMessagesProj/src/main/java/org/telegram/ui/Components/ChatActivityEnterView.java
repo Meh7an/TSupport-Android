@@ -149,6 +149,7 @@ import org.telegram.messenger.SharedPrefsHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.camera.CameraController;
@@ -11741,7 +11742,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (aiAlwaysIntercept()) {
             return true; // [AI-ALWAYS] rewritten first, sent automatically afterwards
         }
-        if (richDraftActive && !UserConfig.getInstance(currentAccount).isPremium()) {
+        if (richDraftActive && !SupportController.getInstance(currentAccount).isRichTextUnlocked()) {
             RichEditor.openConversionSheet(getContext(), this::openRichEditorWithoutFormatting, () -> {
                 if (parentFragment != null) {
                     parentFragment.showDialog(new PremiumFeatureBottomSheet(parentFragment, PremiumPreviewFragment.PREMIUM_FEATURE_RICH_EDITOR, true));
@@ -15494,7 +15495,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             emojiButton.setVisibility(View.GONE);
             deleteRichDraftButton.setVisibility(View.VISIBLE);
-            sendButton.setLocked(!UserConfig.getInstance(currentAccount).isPremium());
+            sendButton.setLocked(!SupportController.getInstance(currentAccount).isRichTextUnlocked());
         } else {
             richDraftPreview.setVisibility(View.GONE);
             if (messageEditText != null) {
@@ -18428,7 +18429,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             updateGiftButton(true);
         } else if (id == NotificationCenter.currentUserPremiumStatusChanged) {
             if (richDraftActive && sendButton != null) {
-                sendButton.setLocked(!UserConfig.getInstance(currentAccount).isPremium());
+                sendButton.setLocked(!SupportController.getInstance(currentAccount).isRichTextUnlocked());
             }
             dictRefreshHoldMode(); // [DICT-HOLD] speech_to_text "premium": Premium bought or lost
         } else if (id == NotificationCenter.appConfigUpdated) {

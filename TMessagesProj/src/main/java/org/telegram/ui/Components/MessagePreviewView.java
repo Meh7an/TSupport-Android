@@ -57,8 +57,8 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.RichMessageLayout;
 import org.telegram.messenger.RichQuote;
-import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
@@ -1006,7 +1006,7 @@ public class MessagePreviewView extends FrameLayout {
             } else if (tab == TAB_FORWARD && messagePreviewParams.forwardMessages != null) {
 
                 boolean _canHideSenderName = true;
-                if (!UserConfig.getInstance(currentAccount).isPremium()) {
+                if (!SupportController.getInstance(currentAccount).isRichTextUnlocked()) {
                     for (int i = 0; i < messagePreviewParams.forwardMessages.messages.size(); ++i) {
                         if (messagePreviewParams.forwardMessages.messages.get(i).type == MessageObject.TYPE_ARTICLE) {
                             _canHideSenderName = false;

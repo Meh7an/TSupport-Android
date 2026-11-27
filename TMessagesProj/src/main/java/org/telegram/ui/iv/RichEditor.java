@@ -64,6 +64,7 @@ import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
@@ -684,7 +685,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
                 currentMenuVisible.dismiss();
                 currentMenuVisible = null;
             }
-            final boolean premiumLock = !MessagesController.getInstance(currentAccount).richEditorAllowed() && !UserConfig.getInstance(currentAccount).isPremium();
+            final boolean premiumLock = !MessagesController.getInstance(currentAccount).richEditorAllowed() && !SupportController.getInstance(currentAccount).isRichTextUnlocked();
             final BlockRow row = listView.findFocusedRow();
             final ItemOptions o = ItemOptions.makeOptions(RichEditor.this, v, true).dontFocus();
             final ItemOptions headers = o.makeSwipeback();
@@ -1914,7 +1915,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
     private boolean isSendLocked() {
         return !MessagesController.getInstance(currentAccount).richEditorAllowed()
-            && !UserConfig.getInstance(currentAccount).isPremium()
+            && !SupportController.getInstance(currentAccount).isRichTextUnlocked()
             && listView.isLossy();
     }
 
@@ -1925,7 +1926,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
     private void showConversionSheet() {
         openConversionSheet(getContext(), listView::convertToSimple, () -> {
-            if (!UserConfig.getInstance(currentAccount).isPremium()) {
+            if (!SupportController.getInstance(currentAccount).isRichTextUnlocked()) {
                 showDialog(new PremiumFeatureBottomSheet(this, PremiumPreviewFragment.PREMIUM_FEATURE_RICH_EDITOR, true));
             }
         }, getResourceProvider());
@@ -2538,7 +2539,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private void updatePremiumButtons() {
-        final boolean premiumLock = !MessagesController.getInstance(currentAccount).richEditorAllowed() && !UserConfig.getInstance(currentAccount).isPremium();
+        final boolean premiumLock = !MessagesController.getInstance(currentAccount).richEditorAllowed() && !SupportController.getInstance(currentAccount).isRichTextUnlocked();
         for (Button b : premiumButtons) {
             b.setPremiumLocked(premiumLock);
         }

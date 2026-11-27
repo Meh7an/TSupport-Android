@@ -44,6 +44,7 @@ public class SupportController extends BaseController {
     private boolean backgroundTasksStarted;
     private SupportSettingsPreferences settingsPreferences;
     private SupportSettings settings;
+    private SupportPremiumStatus premiumStatus;
     private SupportSendReader sendReader;
     private SupportDeletedUsers deletedUsers;
     private SupportReactions reactions;
@@ -265,6 +266,39 @@ public class SupportController extends BaseController {
         FileLog.d("SupportController account " + currentAccount + " pts_total_limit " + limit);
     }
 
+    public boolean isPremium(TLRPC.User self) {
+        final SupportPremiumStatus local = getPremiumStatus();
+        return local == null ? self.premium : local.isPremium(self.premium);
+    }
+
+    public boolean isRichTextUnlocked() {
+        return getUserConfig().isPremium() || isActive();
+    }
+
+    public void onPremiumPromo(TLRPC.TL_help_premiumPromo promo) {
+        final SupportPremiumStatus local = getPremiumStatus();
+        if (local == null || promo == null || !local.update(promo.status_text)) {
+            return;
+        }
+        FileLog.d("SupportController account " + currentAccount + " premium from status "
+            + local.isFromStatus());
+        final TLRPC.User self = getUserConfig().getCurrentUser();
+        if (self != null && self.premium) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            getMessagesController().updatePremium(getUserConfig().isPremium());
+            getNotificationCenter().postNotificationName(
+                NotificationCenter.currentUserPremiumStatusChanged
+            );
+            NotificationCenter.getGlobalInstance().postNotificationName(
+                NotificationCenter.premiumStatusChangedGlobal
+            );
+            getMediaDataController().loadReactions(false, null);
+            getMessagesController().getStoriesController().invalidateStoryLimit();
+        });
+    }
+
     public void onDialogsResetStarted() {
         final SupportChatOrder local = getChatOrder();
         if (local != null) {
@@ -317,6 +351,18 @@ public class SupportController extends BaseController {
                 sendReader = new SupportSendReader(currentAccount);
             }
             return sendReader;
+        }
+    }
+
+    private SupportPremiumStatus getPremiumStatus() {
+        if (getSettings() == null) {
+            return null;
+        }
+        synchronized (sync) {
+            if (premiumStatus == null && settingsPreferences != null) {
+                premiumStatus = new SupportPremiumStatus(settingsPreferences);
+            }
+            return premiumStatus;
         }
     }
 
@@ -426,6 +472,7 @@ public class SupportController extends BaseController {
             }
             settingsPreferences = null;
             settings = null;
+            premiumStatus = null;
             sendReader = null;
             deletedUsers = null;
             reactions = null;

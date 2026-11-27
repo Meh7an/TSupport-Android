@@ -692,6 +692,7 @@ public class MediaDataController extends BaseController {
         if (premiumPromo != null) {
             this.premiumPromo = premiumPromo;
             premiumPromoUpdateDate = date;
+            getSupportController().onPremiumPromo(premiumPromo);
             getMessagesController().putUsers(premiumPromo.users, cache);
             AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.premiumPromoUpdated));
         }
