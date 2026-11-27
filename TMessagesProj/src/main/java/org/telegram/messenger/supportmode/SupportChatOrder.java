@@ -39,6 +39,10 @@ public final class SupportChatOrder {
         return order.sortDate(dialog.id, realDate);
     }
 
+    boolean isHeld(long dialogId, long realDate) {
+        return SupportChatCleanupRules.isHeld(order.sortDate(dialogId, realDate), realDate);
+    }
+
     SupportChatOrder prepare(ArrayList<TLRPC.Dialog> dialogs) {
         if (!order.isHolding()) {
             return null;

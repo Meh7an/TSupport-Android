@@ -4753,6 +4753,10 @@ public class MessagesController extends BaseController implements NotificationCe
         return scheduled ? visibleScheduledDialogMainThreadIds.contains(dialogId) : visibleDialogMainThreadIds.contains(dialogId);
     }
 
+    public boolean isDialogOpen(long dialogId) {
+        return createdDialogMainThreadIds.contains(dialogId);
+    }
+
     public void setLastVisibleDialogId(final long dialogId, boolean scheduled, boolean set) {
         ArrayList<Long> arrayList = scheduled ? visibleScheduledDialogMainThreadIds : visibleDialogMainThreadIds;
         if (set) {
@@ -8087,6 +8091,44 @@ public class MessagesController extends BaseController implements NotificationCe
             dialogs.remove(dialog);
         }
         removeDialogFromCommunityMap(dialog);
+    }
+
+    public void removeDialogsLocally(ArrayList<Long> dialogIds) {
+        for (int i = 0, size = dialogIds.size(); i < size; i++) {
+            final long did = dialogIds.get(i);
+            final TLRPC.Dialog dialog = dialogs_dict.get(did);
+            if (dialog == null) {
+                continue;
+            }
+            removeDialog(dialog);
+            final int offset = nextDialogsCacheOffset.get(dialog.folder_id, 0);
+            if (offset > 0) {
+                nextDialogsCacheOffset.put(dialog.folder_id, offset - 1);
+            }
+            final ArrayList<MessageObject> objects = dialogMessage.get(did);
+            dialogMessage.remove(did);
+            if (objects == null) {
+                continue;
+            }
+            for (int j = 0; j < objects.size(); j++) {
+                final MessageObject object = objects.get(j);
+                if (object == null) {
+                    continue;
+                }
+                if (object.messageOwner.peer_id.channel_id == 0) {
+                    dialogMessagesByIds.remove(object.getId());
+                }
+                if (object.messageOwner.random_id != 0) {
+                    dialogMessagesByRandomIds.remove(object.messageOwner.random_id);
+                }
+            }
+        }
+        sortDialogs(null);
+        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+    }
+
+    public void markServerDialogsNotEnded(int folderId) {
+        serverDialogsEndReached.put(folderId, false);
     }
 
     private void removeDialogFromCommunityMap(TLRPC.Dialog dialog) {

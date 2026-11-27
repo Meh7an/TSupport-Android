@@ -72,7 +72,7 @@ final class SupportChatListLoader {
         return SupportChatPeriod.state(getTill(), holes);
     }
 
-    private synchronized int getTill() {
+    synchronized int getTill() {
         return till;
     }
 

@@ -96,7 +96,7 @@ final class SupportFolderChats extends BaseController
         });
     }
 
-    private static LinkedHashSet<Long> namedDialogIds(
+    static LinkedHashSet<Long> namedDialogIds(
         ArrayList<MessagesController.DialogFilter> filters
     ) {
         final LinkedHashSet<Long> pinned = new LinkedHashSet<>();

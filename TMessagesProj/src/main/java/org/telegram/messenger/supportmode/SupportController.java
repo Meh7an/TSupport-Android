@@ -50,6 +50,8 @@ public class SupportController extends BaseController {
     private SupportChatListLoader chatListLoader;
     private SupportFolderChats folderChats;
     private SupportChatOrder chatOrder;
+    private SupportChatCleanup chatCleanup;
+    private SupportHiddenChatSweep hiddenChatSweep;
     private volatile long resetStartedAt;
 
     public SupportController(int accountNum) {
@@ -240,6 +242,7 @@ public class SupportController extends BaseController {
         if (chats != null) {
             chats.start();
         }
+        startCleanup();
     }
 
     public void storePtsTotalLimit(TLRPC.TL_jsonObject appConfig) {
@@ -265,6 +268,7 @@ public class SupportController extends BaseController {
     public void onDialogsResetStarted() {
         final SupportChatOrder local = getChatOrder();
         if (local != null) {
+            stopCleanup();
             resetStartedAt = SystemClock.elapsedRealtime();
             local.onResetStarted();
         }
@@ -379,7 +383,37 @@ public class SupportController extends BaseController {
         }
     }
 
+    private void startCleanup() {
+        final SupportChatListLoader loader = getChatListLoader();
+        final SupportChatOrder order = getChatOrder();
+        if (loader == null || order == null) {
+            return;
+        }
+        final SupportChatRemoval removal = new SupportChatRemoval(currentAccount);
+        final SupportChatCleanup cleanup =
+            new SupportChatCleanup(currentAccount, loader, order, removal);
+        final SupportHiddenChatSweep sweep = new SupportHiddenChatSweep(currentAccount, removal);
+        synchronized (sync) {
+            chatCleanup = cleanup;
+            hiddenChatSweep = sweep;
+        }
+        cleanup.start();
+        sweep.start();
+    }
+
+    private void stopCleanup() {
+        synchronized (sync) {
+            if (chatCleanup != null) {
+                chatCleanup.stop();
+            }
+            if (hiddenChatSweep != null) {
+                hiddenChatSweep.stop();
+            }
+        }
+    }
+
     private void reset() {
+        stopCleanup();
         synchronized (sync) {
             if (folderChats != null) {
                 folderChats.stop();
@@ -398,6 +432,8 @@ public class SupportController extends BaseController {
             chatListLoader = null;
             folderChats = null;
             chatOrder = null;
+            chatCleanup = null;
+            hiddenChatSweep = null;
             resetStartedAt = 0;
         }
         FileLog.d("SupportController account " + currentAccount + " reset");
