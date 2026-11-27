@@ -27,6 +27,7 @@ public class SupportSettingsActivity extends UniversalFragment
     public static final int ID_SEND_SILENTLY = 1;
     public static final int ID_CHATS_PERIOD = 2;
     public static final int ID_LOAD_MORE = 3;
+    public static final int ID_FIX_CHATS_ORDER = 4;
     private static final int ID_PERIOD_FIRST = 100;
 
     private int highlightItemId;
@@ -106,6 +107,9 @@ public class SupportSettingsActivity extends UniversalFragment
         items.add(UItem.asCheck(ID_SEND_SILENTLY, getString(R.string.SupportSettingsSendSilently)).setChecked(settings.isSendAllSilently()));
         items.add(UItem.asShadow(null));
 
+        items.add(UItem.asCheck(ID_FIX_CHATS_ORDER, getString(R.string.SupportFixOrderTitle)).setChecked(settings.isFixChatsOrder()));
+        items.add(UItem.asShadow(getString(R.string.SupportFixOrderInfo)));
+
         items.add(UItem.asHeader(ID_CHATS_PERIOD, getString(R.string.SupportChatLoadingHeader)));
         final int selected = settings.getChatLoadPeriod();
         for (int i = 0; i < SupportChatPeriod.PERIODS.length; i++) {
@@ -148,6 +152,9 @@ public class SupportSettingsActivity extends UniversalFragment
         }
         if (item.id == ID_SEND_SILENTLY) {
             settings.setSendAllSilently(!settings.isSendAllSilently());
+            listView.adapter.update(true);
+        } else if (item.id == ID_FIX_CHATS_ORDER) {
+            getSupport().setFixChatsOrder(!settings.isFixChatsOrder());
             listView.adapter.update(true);
         } else if (item.id == ID_LOAD_MORE) {
             final SupportChatPeriod.State state = getSupport().storedChatsState();

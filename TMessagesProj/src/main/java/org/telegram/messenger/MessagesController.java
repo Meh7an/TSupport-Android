@@ -60,6 +60,7 @@ import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.support.LongSparseLongArray;
+import org.telegram.messenger.supportmode.SupportChatOrder;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
 import org.telegram.messenger.voip.GroupCallMessagesController;
@@ -1450,6 +1451,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private DialogFilter sortingDialogFilter;
+    private SupportChatOrder heldDialogOrder;
     private final Comparator<TLRPC.Dialog> dialogDateComparator = (dialog1, dialog2) -> {
         int pinnedNum1 = sortingDialogFilter == null ? Integer.MIN_VALUE : sortingDialogFilter.pinnedDialogs.get(dialog1.id, Integer.MIN_VALUE);
         int pinnedNum2 = sortingDialogFilter == null ? Integer.MIN_VALUE : sortingDialogFilter.pinnedDialogs.get(dialog2.id, Integer.MIN_VALUE);
@@ -1473,6 +1475,10 @@ public class MessagesController extends BaseController implements NotificationCe
         MediaDataController mediaDataController = getMediaDataController();
         long date1 = DialogObject.getLastMessageOrDraftDate(dialog1, mediaDataController.getDraft(dialog1.id, 0));
         long date2 = DialogObject.getLastMessageOrDraftDate(dialog2, mediaDataController.getDraft(dialog2.id, 0));
+        if (heldDialogOrder != null) {
+            date1 = heldDialogOrder.sortDate(dialog1, date1);
+            date2 = heldDialogOrder.sortDate(dialog2, date2);
+        }
         if (date1 < date2) {
             return 1;
         } else if (date1 > date2) {
@@ -1509,6 +1515,10 @@ public class MessagesController extends BaseController implements NotificationCe
         MediaDataController mediaDataController = getMediaDataController();
         long date1 = DialogObject.getLastMessageOrDraftDate(dialog1, mediaDataController.getDraft(dialog1.id, 0));
         long date2 = DialogObject.getLastMessageOrDraftDate(dialog2, mediaDataController.getDraft(dialog2.id, 0));
+        if (heldDialogOrder != null) {
+            date1 = heldDialogOrder.sortDate(dialog1, date1);
+            date2 = heldDialogOrder.sortDate(dialog2, date2);
+        }
         if (date1 < date2) {
             return 1;
         } else if (date1 > date2) {
@@ -14450,6 +14460,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     processUpdatesQueue(a, 2);
                 }
                 getMessagesStorage().saveDiffParams(getMessagesStorage().getLastSeqValue(), getMessagesStorage().getLastPtsValue(), getMessagesStorage().getLastDateValue(), getMessagesStorage().getLastQtsValue());
+                getSupportController().onUpdatesSynced();
             } else {
                 if (error.code != 401) {
                     loadCurrentState();
@@ -15291,6 +15302,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                 for (int a = 0; a < 3; a++) {
                                     processUpdatesQueue(a, 1);
                                 }
+                                getSupportController().onUpdatesSynced();
                             } else if (res instanceof TLRPC.TL_updates_differenceSlice) {
                                 getMessagesStorage().setLastDateValue(res.intermediate_state.date);
                                 getMessagesStorage().setLastPtsValue(res.intermediate_state.pts);
@@ -15304,6 +15316,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                 for (int a = 0; a < 3; a++) {
                                     processUpdatesQueue(a, 1);
                                 }
+                                getSupportController().onUpdatesSynced();
                             }
                             getMessagesStorage().saveDiffParams(getMessagesStorage().getLastSeqValue(), getMessagesStorage().getLastPtsValue(), getMessagesStorage().getLastDateValue(), getMessagesStorage().getLastQtsValue());
                             if (BuildVars.LOGS_ENABLED) {
@@ -20461,6 +20474,7 @@ public class MessagesController extends BaseController implements NotificationCe
         dialogs.clear();
         dialogsForward.clear();
         sortingDialogFilter = filter;
+        heldDialogOrder = getSupportController().prepareDialogSort(allDialogs);
         try {
             Collections.sort(allDialogs, dialogDateComparator);
         } catch (Exception e) {
@@ -20661,6 +20675,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (chatsDict == null && ApplicationLoader.mainInterfacePaused) {
             return;
         }
+        heldDialogOrder = getSupportController().prepareDialogSort(allDialogs);
         dialogsServerOnly.clear();
         dialogsCanAddUsers.clear();
         dialogsMyGroups.clear();

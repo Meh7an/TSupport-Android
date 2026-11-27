@@ -49,6 +49,7 @@ public class SupportController extends BaseController {
     private SupportReactions reactions;
     private SupportChatListLoader chatListLoader;
     private SupportFolderChats folderChats;
+    private SupportChatOrder chatOrder;
     private volatile long resetStartedAt;
 
     public SupportController(int accountNum) {
@@ -198,6 +199,28 @@ public class SupportController extends BaseController {
         return local == null ? SupportChatPeriod.State.ALL_LOADED : local.listState(folderIds);
     }
 
+    public SupportChatOrder prepareDialogSort(ArrayList<TLRPC.Dialog> dialogs) {
+        final SupportChatOrder local = getChatOrder();
+        return local == null ? null : local.prepare(dialogs);
+    }
+
+    public void setFixChatsOrder(boolean value) {
+        final SupportSettings local = getSettings();
+        final SupportChatOrder order = getChatOrder();
+        if (local == null || order == null) {
+            return;
+        }
+        local.setFixChatsOrder(value);
+        order.onSettingChanged();
+    }
+
+    public void onUpdatesSynced() {
+        final SupportChatOrder local = getChatOrder();
+        if (local != null) {
+            local.onUpdatesSynced();
+        }
+    }
+
     public void startBackgroundTasks() {
         if (!isActive()) {
             return;
@@ -240,8 +263,10 @@ public class SupportController extends BaseController {
     }
 
     public void onDialogsResetStarted() {
-        if (isActive()) {
+        final SupportChatOrder local = getChatOrder();
+        if (local != null) {
             resetStartedAt = SystemClock.elapsedRealtime();
+            local.onResetStarted();
         }
     }
 
@@ -272,6 +297,10 @@ public class SupportController extends BaseController {
         final SupportFolderChats chats = getFolderChats();
         if (chats != null) {
             chats.restart();
+        }
+        final SupportChatOrder order = getChatOrder();
+        if (order != null) {
+            order.onReset();
         }
     }
 
@@ -336,6 +365,20 @@ public class SupportController extends BaseController {
         }
     }
 
+    private SupportChatOrder getChatOrder() {
+        final SupportSettings local = getSettings();
+        final SupportChatListLoader loader = getChatListLoader();
+        if (local == null || loader == null) {
+            return null;
+        }
+        synchronized (sync) {
+            if (chatOrder == null) {
+                chatOrder = new SupportChatOrder(currentAccount, local, loader);
+            }
+            return chatOrder;
+        }
+    }
+
     private void reset() {
         synchronized (sync) {
             if (folderChats != null) {
@@ -354,6 +397,7 @@ public class SupportController extends BaseController {
             reactions = null;
             chatListLoader = null;
             folderChats = null;
+            chatOrder = null;
             resetStartedAt = 0;
         }
         FileLog.d("SupportController account " + currentAccount + " reset");

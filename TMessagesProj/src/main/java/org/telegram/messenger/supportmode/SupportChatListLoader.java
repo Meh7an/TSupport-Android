@@ -90,7 +90,7 @@ final class SupportChatListLoader {
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.dialogsNeedReload);
     }
 
-    private int serverHole(int folderId) {
+    int serverHole(int folderId) {
         if (folderId != 0 && folderId != 1) {
             return SupportChatPeriod.NO_HOLE;
         }
