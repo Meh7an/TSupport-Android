@@ -2575,6 +2575,7 @@ public class MessagesController extends BaseController implements NotificationCe
         int transcribeAudioTrialCooldownUntil = 0;
 
         changed = config.apply(editor, object);
+        getSupportController().storePtsTotalLimit(object);
 
         for (int a = 0, N = object.value.size(); a < N; a++) {
             TLRPC.TL_jsonObjectValue value = object.value.get(a);
@@ -11013,6 +11014,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             getUserConfig().setPinnedDialogsLoaded(1, false);
             resetingDialogs = true;
+            getSupportController().onDialogsResetStarted();
             TLRPC.TL_messages_getPinnedDialogs req = new TLRPC.TL_messages_getPinnedDialogs();
             getConnectionsManager().sendRequest(req, (response, error) -> {
                 if (response != null) {
@@ -11179,7 +11181,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 applyDialogsNotificationsSettings(dialogsRes.dialogs);
 
                 MediaDataController mediaDataController = getMediaDataController();
-                mediaDataController.clearAllDrafts(false);
+                if (!getSupportController().keepsDraftsOnReset()) {
+                    mediaDataController.clearAllDrafts(false);
+                }
                 mediaDataController.loadDraftsIfNeed();
 
                 putUsers(dialogsRes.users, false);
@@ -11211,7 +11215,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     long key = new_dialogs_dict.keyAt(a);
                     TLRPC.Dialog value = new_dialogs_dict.valueAt(a);
                     mediaDataController.processServerAiChatStyle(value.id, 0, value.draft); // [AI-ALWAYS]
-                    if (value.draft instanceof TLRPC.TL_draftMessage) {
+                    if (value.draft instanceof TLRPC.TL_draftMessage && !getSupportController().routesResetDraft(value.id, value.draft)) {
                         mediaDataController.saveDraft(value.id, 0, value.draft, null, false);
                     }
                     dialogs_dict.put(key, value);
@@ -11253,6 +11257,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     loadDialogs(0, 0, 100, false);
                 }
                 getSupportController().continueDialogLoad();
+                getSupportController().onDialogsReset();
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             });
         });
@@ -11465,7 +11470,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     private int DIALOGS_LOAD_TYPE_CACHE = 1;
     private int DIALOGS_LOAD_TYPE_CHANNEL = 2;
-    private int DIALOGS_LOAD_TYPE_UNKNOWN = 3;
+    public static final int DIALOGS_LOAD_TYPE_UNKNOWN = 3;
     public static final int DIALOGS_LOAD_TYPE_FILTER_CACHE = 4;
 
     public void processLoadedDialogs(final TLRPC.messages_Dialogs dialogsRes, ArrayList<TLRPC.EncryptedChat> encChats, ArrayList<TLRPC.UserFull> fullUsers, int folderId, int offset, int count, int loadType, boolean resetEnd, boolean migrate, boolean fromCache) {
@@ -15084,7 +15089,9 @@ public class MessagesController extends BaseController implements NotificationCe
         req.pts = pts;
         req.date = date;
         req.qts = qts;
-        if (getDifferenceFirstSync) {
+        if (getSupportController().isActive()) {
+            getSupportController().applyPtsTotalLimit(req);
+        } else if (getDifferenceFirstSync) {
             req.flags |= 1;
             if (ApplicationLoader.isConnectedOrConnectingToWiFi()) {
                 req.pts_total_limit = 5000;

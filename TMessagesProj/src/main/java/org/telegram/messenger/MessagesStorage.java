@@ -5420,6 +5420,7 @@ public class MessagesStorage extends BaseController {
                 cursor = null;
                 String ids = "(" + TextUtils.join(",", dids) + ")";
 
+                long deleteStartTime = SystemClock.elapsedRealtime();
                 database.beginTransaction();
                 database.executeFast("DELETE FROM chat_pinned_count WHERE uid IN " + ids).stepThis().dispose();
                 database.executeFast("DELETE FROM chat_pinned_v2 WHERE uid IN " + ids).stepThis().dispose();
@@ -5434,6 +5435,7 @@ public class MessagesStorage extends BaseController {
                 database.executeFast("DELETE FROM messages_holes WHERE uid IN " + ids).stepThis().dispose();
                 database.executeFast("DELETE FROM media_holes_v2 WHERE uid IN " + ids).stepThis().dispose();
                 database.commitTransaction();
+                getSupportController().logResetDelete(dids.size(), SystemClock.elapsedRealtime() - deleteStartTime);
 
                 for (int a = 0; a < totalPinnedCount; a++) {
                     TLRPC.Dialog dialog = dialogsRes.dialogs.get(dialogsCount + a);

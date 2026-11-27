@@ -1,5 +1,7 @@
 package org.telegram.messenger.supportmode;
 
+import android.os.SystemClock;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BaseController;
 import org.telegram.messenger.FileLog;
@@ -46,6 +48,8 @@ public class SupportController extends BaseController {
     private SupportDeletedUsers deletedUsers;
     private SupportReactions reactions;
     private SupportChatListLoader chatListLoader;
+    private SupportFolderChats folderChats;
+    private volatile long resetStartedAt;
 
     public SupportController(int accountNum) {
         super(accountNum);
@@ -209,6 +213,66 @@ public class SupportController extends BaseController {
         if (local != null) {
             local.scheduleSweep();
         }
+        final SupportFolderChats chats = getFolderChats();
+        if (chats != null) {
+            chats.start();
+        }
+    }
+
+    public void storePtsTotalLimit(TLRPC.TL_jsonObject appConfig) {
+        SupportPtsTotalLimitConfig.store(currentAccount, appConfig);
+    }
+
+    public void applyPtsTotalLimit(TLRPC.TL_updates_getDifference request) {
+        if (!isActive()) {
+            return;
+        }
+        final int configured = SupportPtsTotalLimitConfig.configuredLimit(currentAccount);
+        final int limit = SupportPtsTotalLimit.forSupport(configured);
+        if (limit == SupportPtsTotalLimit.NO_LIMIT) {
+            request.flags &= ~1;
+            request.pts_total_limit = 0;
+        } else {
+            request.flags |= 1;
+            request.pts_total_limit = limit;
+        }
+        FileLog.d("SupportController account " + currentAccount + " pts_total_limit " + limit);
+    }
+
+    public void onDialogsResetStarted() {
+        if (isActive()) {
+            resetStartedAt = SystemClock.elapsedRealtime();
+        }
+    }
+
+    public void logResetDelete(int dialogCount, long durationMs) {
+        if (isActive()) {
+            FileLog.d("SupportController account " + currentAccount + " reset deleted "
+                + dialogCount + " dialogs in " + durationMs + " ms");
+        }
+    }
+
+    public boolean keepsDraftsOnReset() {
+        return isActive();
+    }
+
+    public boolean routesResetDraft(long dialogId, TLRPC.DraftMessage draft) {
+        return false;
+    }
+
+    public void onDialogsReset() {
+        if (!isActive()) {
+            return;
+        }
+        final long startedAt = resetStartedAt;
+        final long durationMs = startedAt == 0 ? -1 : SystemClock.elapsedRealtime() - startedAt;
+        resetStartedAt = 0;
+        FileLog.d("SupportController account " + currentAccount + " reset done in "
+            + durationMs + " ms");
+        final SupportFolderChats chats = getFolderChats();
+        if (chats != null) {
+            chats.restart();
+        }
     }
 
     private SupportSendReader getSendReader() {
@@ -260,8 +324,23 @@ public class SupportController extends BaseController {
         }
     }
 
+    private SupportFolderChats getFolderChats() {
+        if (!isActive()) {
+            return null;
+        }
+        synchronized (sync) {
+            if (folderChats == null) {
+                folderChats = new SupportFolderChats(currentAccount);
+            }
+            return folderChats;
+        }
+    }
+
     private void reset() {
         synchronized (sync) {
+            if (folderChats != null) {
+                folderChats.stop();
+            }
             decided = false;
             active = false;
             backgroundTasksStarted = false;
@@ -274,6 +353,8 @@ public class SupportController extends BaseController {
             deletedUsers = null;
             reactions = null;
             chatListLoader = null;
+            folderChats = null;
+            resetStartedAt = 0;
         }
         FileLog.d("SupportController account " + currentAccount + " reset");
     }
