@@ -11705,7 +11705,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public boolean canSchedule() {
-                if (selectedDialogs.isEmpty()) return false;
+                if (selectedDialogs.isEmpty() || getAccountInstance().getSupportController().blocksScheduling()) return false;
                 for (long did : selectedDialogs) {
                     if (DialogObject.isEncryptedDialog(did)) return false;
                     if (getMessagesController().getSendPaidMessagesStars(did) > 0) return false;
@@ -12136,7 +12136,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (getParentActivity() == null) return false;
 
         boolean onlyMyself = !selectedDialogs.isEmpty();
-        boolean canSchedule = true;
+        boolean canSchedule = !getAccountInstance().getSupportController().blocksScheduling();
         for (int i = 0; i < selectedDialogs.size(); ++i) {
             final long did = selectedDialogs.get(i);
             if (onlyMyself && did != getUserConfig().getClientUserId())

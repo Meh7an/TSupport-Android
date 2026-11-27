@@ -70,6 +70,7 @@ import org.telegram.messenger.TranslateController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
@@ -324,7 +325,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
                     runSend(0, 0, false);
                     dismiss();
                 })
-                .add(R.drawable.msg_calendar2, getString(self ? R.string.SetReminder : R.string.ScheduleMessage), () -> {
+                .addIf(!SupportController.getInstance(currentAccount).blocksScheduling(), R.drawable.msg_calendar2, getString(self ? R.string.SetReminder : R.string.ScheduleMessage), () -> {
                     AlertsCreator.createScheduleDatePickerDialog(context, dialogId, new AlertsCreator.ScheduleDatePickerDelegate() {
                         @Override
                         public void didSelectDate(boolean notify, int scheduleDate, int scheduleRepeatPeriod) {

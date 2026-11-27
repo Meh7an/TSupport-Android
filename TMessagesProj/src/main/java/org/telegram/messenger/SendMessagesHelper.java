@@ -2713,6 +2713,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 }
 
                 if (arr.size() == 100 || a == messages.size() - 1 || a != messages.size() - 1 && messages.get(a + 1).getDialogId() != msgObj.getDialogId()) {
+                    getSupportController().readOnSend(newMsg, scheduleDate != 0);
                     getMessagesStorage().putMessages(new ArrayList<>(arr), false, true, false, 0, scheduleDate != 0 ? 1 : 0, 0);
                     getMessagesController().updateInterfaceWithMessages(peer, objArr, scheduleDate != 0 ? 1 : 0);
                     getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
@@ -4035,6 +4036,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             req.big = true;
         }
         getConnectionsManager().sendRequest(req, (response, error) -> {
+            getSupportController().storeSentReaction(messageObject, error);
             if (response != null) {
                 getMessagesController().processUpdates((TLRPC.Updates) response, false);
                 if (callback != null) {
@@ -4413,6 +4415,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             request.flags |= 2097152;
             request.allow_paid_stars = payStars;
         }
+        getSupportController().readOnSend(DialogObject.getPeerDialogId(peer));
         final long newTaskId;
         if (taskId == 0) {
             NativeByteBuffer data = null;
@@ -5330,6 +5333,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             newMsgObj.wasJustSent = true;
             newMsgObj.sentHighQuality = sendMessageParams.sendingHighQuality;
             newMsgObj.scheduled = scheduleDate != 0;
+            getSupportController().readOnSend(newMsg, scheduleDate != 0 || quick_reply_shortcut != null || quick_reply_shortcut_id != 0 || isWelcomeMessageTemplate);
             if (!newMsgObj.isForwarded() && (newMsgObj.type == MessageObject.TYPE_VIDEO || videoEditedInfo != null || newMsgObj.type == MessageObject.TYPE_VOICE) && !TextUtils.isEmpty(newMsg.attachPath)) {
                 newMsgObj.attachPathExists = true;
             }

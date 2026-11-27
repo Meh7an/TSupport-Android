@@ -202,6 +202,7 @@ import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.camera.CameraView;
 import org.telegram.messenger.support.LongSparseIntArray;
+import org.telegram.messenger.supportmode.SupportChatReads;
 import org.telegram.messenger.utils.FBool;
 import org.telegram.messenger.utils.PhotoUtilities;
 import org.telegram.messenger.utils.RectFMergeBounding;
@@ -967,6 +968,7 @@ public class ChatActivity extends BaseFragment implements
     private int initialMessagesSize;
     private boolean loadInfo;
     private boolean historyPreloaded;
+    private SupportChatReads supportReads = SupportChatReads.UNRESTRICTED;
     private int migrated_to;
     private boolean firstMessagesLoaded;
     private boolean clearOnLoad;
@@ -2457,7 +2459,7 @@ public class ChatActivity extends BaseFragment implements
             if (getMessagesController().isForum(getDialogId()) && !isTopic || chatMode == MODE_WELCOME_MESSAGES) {
                 return false;
             }
-            return scheduledMessagesCount > 0 && (chatMode == 0 || chatMode == MODE_SAVED && getSavedDialogId() == getUserConfig().getClientUserId());
+            return scheduledMessagesCount > 0 && (chatMode == 0 || chatMode == MODE_SAVED && getSavedDialogId() == getUserConfig().getClientUserId()) && !getAccountInstance().getSupportController().blocksScheduling();
         }
 
         @Override
@@ -2907,6 +2909,7 @@ public class ChatActivity extends BaseFragment implements
         getNotificationCenter().addPostponeNotificationsCallback(postponeNotificationsWhileLoadingCallback);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.closeChats);
         linksHidden = getMessagesController().isUntrustedDialog(dialog_id);
+        supportReads = getAccountInstance().getSupportController().createChatReads(dialog_id, chatMode);
 
         if (chatMode != MODE_SCHEDULED) {
             if (threadMessageId == 0) {
@@ -3078,7 +3081,7 @@ public class ChatActivity extends BaseFragment implements
                 if (startLoadFromMessageId == 0) {
                     SharedPreferences sharedPreferences = MessagesController.getNotificationsSettings(currentAccount);
                     int messageId = sharedPreferences.getInt("diditem" + NotificationsController.getSharedPrefKey(dialog_id, getTopicId()), 0);
-                    if (messageId != 0) {
+                    if (messageId != 0 && !supportReads.opensAtEnd()) {
                         wasManualScroll = true;
                         loadingFromOldPosition = true;
                         startLoadFromMessageOffset = sharedPreferences.getInt("diditemo" + NotificationsController.getSharedPrefKey(dialog_id, getTopicId()), 0);
@@ -3326,7 +3329,7 @@ public class ChatActivity extends BaseFragment implements
                 if (historyPreloaded) {
                     lastLoadIndex++;
                 } else {
-                    getMessagesController().loadMessages(dialog_id, mergeDialogId, loadInfo, initialMessagesSize, startLoadFromMessageId, 0, true, 0, classGuid, 2, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
+                    getMessagesController().loadMessages(dialog_id, mergeDialogId, loadInfo, initialMessagesSize, startLoadFromMessageId, 0, true, 0, classGuid, supportReads.opensAtEnd() ? 0 : 2, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
                 }
             }
             if ((chatMode == 0 || chatMode == MODE_SAVED && getSavedDialogId() == getUserConfig().getClientUserId()) && (!isThreadChat() || isTopic)) {
@@ -13672,7 +13675,7 @@ public class ChatActivity extends BaseFragment implements
         openScheduledMessages(0, false);
     }
     private void openScheduledMessages(int fromMessageId, boolean showConvertToast) {
-        if (parentLayout == null || parentLayout.getLastFragment() != this) {
+        if (parentLayout == null || parentLayout.getLastFragment() != this || getAccountInstance().getSupportController().blocksScheduling()) {
             return;
         }
         Bundle bundle = new Bundle();
@@ -13877,7 +13880,7 @@ public class ChatActivity extends BaseFragment implements
 
     private void showScheduledHint() {
         boolean disableNoSound = (UserObject.isUserSelf(currentUser) || (chatInfo != null && chatInfo.slowmode_next_send_date > 0) && chatMode == 0);
-        if (scheduledHintShown || scheduledOrNoSoundHintShown || disableNoSound || SharedConfig.scheduledHintShows >= 3 || chatActivityEnterView.isEditingMessage()) {
+        if (scheduledHintShown || scheduledOrNoSoundHintShown || disableNoSound || SharedConfig.scheduledHintShows >= 3 || chatActivityEnterView.isEditingMessage() || getAccountInstance().getSupportController().blocksScheduling()) {
             return;
         }
         AndroidUtilities.cancelRunOnUIThread(showScheduledHintRunnable);
@@ -13888,7 +13891,7 @@ public class ChatActivity extends BaseFragment implements
         boolean disableNoSound = UserObject.isUserSelf(currentUser) || (chatInfo != null && chatInfo.slowmode_next_send_date > 0) && chatMode == 0 || chatMode == MODE_EDIT_BUSINESS_LINK;
         long scheduledOrNoSoundHintTimeFromLastSeen = System.currentTimeMillis() - SharedConfig.scheduledOrNoSoundHintSeenAt;
         long scheduledHintTimeFromLastSeen = System.currentTimeMillis() - SharedConfig.scheduledHintSeenAt;
-        if (disableNoSound || SharedConfig.scheduledOrNoSoundHintShows >= 3 || scheduledOrNoSoundHintTimeFromLastSeen < 86400000L || scheduledHintTimeFromLastSeen < 86400000L || chatActivityEnterView.isEditingMessage()) {
+        if (disableNoSound || SharedConfig.scheduledOrNoSoundHintShows >= 3 || scheduledOrNoSoundHintTimeFromLastSeen < 86400000L || scheduledHintTimeFromLastSeen < 86400000L || chatActivityEnterView.isEditingMessage() || getAccountInstance().getSupportController().blocksScheduling()) {
             return;
         }
         AndroidUtilities.cancelRunOnUIThread(showScheduledOrNoSoundRunnable);
@@ -16979,7 +16982,7 @@ public class ChatActivity extends BaseFragment implements
                     startFromVideoTimestamp = -1;
                 }
 
-                if (messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning()) && messageCell.checkUnreadPollVotes()) {
+                if (messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning()) && supportReads.allowsConsume(messageObject.getId()) && messageCell.checkUnreadPollVotes()) {
                     pollVotesMentionCount--;
                     getMessagesStorage().markMessagePollVotesAsRead(getDialogId(), getTopicId(), messageObject.getId());
                     if (pollVotesMentionCount <= 0) {
@@ -16993,7 +16996,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                     updatePollVotesMentionButton(true);
                 }
-                if (messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning()) && messageCell.checkUnreadReactions(clipTop, chatListView.getMeasuredHeight() - blurredViewBottomOffset)) {
+                if (messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning()) && supportReads.allowsConsume(messageObject.getId()) && messageCell.checkUnreadReactions(clipTop, chatListView.getMeasuredHeight() - blurredViewBottomOffset)) {
                     reactionsMentionCount--;
                     getMessagesStorage().markMessageReactionsAsRead(getDialogId(), getTopicId(), messageObject.getId());
                     if (reactionsMentionCount <= 0) {
@@ -17027,7 +17030,7 @@ public class ChatActivity extends BaseFragment implements
                     maxVisibleId = Math.max(maxVisibleId, messageObject.getId());
                 }
                 hasTopicSeparator = cell.topicSeparator != null;
-                if (messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning()) && cell.checkUnreadReactions(clipTop, chatListView.getMeasuredHeight() - blurredViewBottomOffset)) {
+                if (messageObject != null && fragmentOpened && openAnimationEnded && (chatListItemAnimator == null || !chatListItemAnimator.isRunning()) && supportReads.allowsConsume(messageObject.getId()) && cell.checkUnreadReactions(clipTop, chatListView.getMeasuredHeight() - blurredViewBottomOffset)) {
                     reactionsMentionCount--;
                     getMessagesStorage().markMessageReactionsAsRead(getDialogId(), getTopicId(), messageObject.getId());
                     if (reactionsMentionCount <= 0) {
@@ -17449,7 +17452,7 @@ public class ChatActivity extends BaseFragment implements
         }
         updateFloatingTopicView();
         invalidateChatListViewTopPadding();
-        if (!firstLoading && !paused && !inPreviewMode && (chatMode == 0 || chatMode == MODE_SUGGESTIONS) && !getMessagesController().ignoreSetOnline) {
+        if (!firstLoading && !paused && !inPreviewMode && supportReads.allowsViewRead() && (chatMode == 0 || chatMode == MODE_SUGGESTIONS) && !getMessagesController().ignoreSetOnline) {
             int scheduledRead = 0;
             if ((maxPositiveUnreadId != Integer.MIN_VALUE || maxNegativeUnreadId != Integer.MAX_VALUE)) {
                 int counterDecrement = 0;
@@ -21940,7 +21943,9 @@ public class ChatActivity extends BaseFragment implements
 
             resumeDelayedFragmentAnimation();
             MessageObject messageObject = messArr.get(0);
-            getMessagesController().markDialogAsRead(dialog_id, messageObject.getId(), messageObject.getId(), messageObject.messageOwner.date, false, 0, 0, true, 0);
+            if (supportReads.allowsViewRead()) {
+                getMessagesController().markDialogAsRead(dialog_id, messageObject.getId(), messageObject.getId(), messageObject.messageOwner.date, false, 0, 0, true, 0);
+            }
             AndroidUtilities.cancelRunOnUIThread(fragmentTransitionRunnable);
             fragmentTransitionRunnable.run();
             return;
@@ -25555,7 +25560,7 @@ public class ChatActivity extends BaseFragment implements
                     for (int i = 0; i < messages.size(); i++) {
                         int messageId = messages.get(i);
                         BaseCell cell = findMessageCell(messageId, true);
-                        if (cell != null && pollVotesMentionCount > 0) {
+                        if (cell != null && pollVotesMentionCount > 0 && supportReads.allowsConsume(messageId)) {
                             pollVotesMentionCount--;
                             getMessagesStorage().markMessagePollVotesAsRead(getDialogId(), getTopicId(), messageId);
                             //AndroidUtilities.runOnUIThread(() -> {
@@ -25583,7 +25588,7 @@ public class ChatActivity extends BaseFragment implements
                     for (int i = 0; i < messages.size(); i++) {
                         int messageId = messages.get(i);
                         BaseCell cell = findMessageCell(messageId, true);
-                        if (cell != null && reactionsMentionCount > 0) {
+                        if (cell != null && reactionsMentionCount > 0 && supportReads.allowsConsume(messageId)) {
                             reactionsMentionCount--;
                             getMessagesStorage().markMessageReactionsAsRead(getDialogId(), getTopicId(), messageId);
                             AndroidUtilities.runOnUIThread(() -> {
@@ -28292,6 +28297,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (messageObject.type >= 0) {
                     messageObject.reactionsChanged |= old.isBotPendingDraft && !messageObject.isBotPendingDraft;
+                    getAccountInstance().getSupportController().keepReactions(messageObject.messageOwner, old.messageOwner);
                     messageObject.copyStableParams(old);
                     messages.set(index, messageObject);
                     if (chatAdapter != null && !chatAdapter.isFiltered) {
@@ -31300,7 +31306,7 @@ public class ChatActivity extends BaseFragment implements
                     message = ((ChatActionCell) view).getMessageObject();
                 }
                 if (message != null && message.messageOwner != null && message.messageOwner.media_unread && message.messageOwner.mentioned) {
-                    if (!message.isVoice() && !message.isRoundVideo()) {
+                    if (!message.isVoice() && !message.isRoundVideo() && supportReads.allowsViewRead()) {
                         newMentionsCount--;
                         if (newMentionsCount <= 0) {
                             newMentionsCount = 0;
@@ -37127,6 +37133,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public boolean canScheduleMessage() {
+        if (getAccountInstance().getSupportController().blocksScheduling()) return false;
         if (isQuickRepliesOrWelcomeMessagesMode()) return false;
         if (getMessagesController().isMonoForum(getDialogId())) {
             return false;
@@ -39942,19 +39949,8 @@ public class ChatActivity extends BaseFragment implements
                 MessageObject message = messages.get(position - messagesStartRow);
                 View view = holder.itemView;
                 if (message != null && message.messageOwner != null && message.messageOwner.media_unread && message.messageOwner.mentioned) {
-                    if (!inPreviewMode && chatMode == 0) {
-                        if (!message.isVoice() && !message.isRoundVideo()) {
-                            newMentionsCount--;
-                            if (newMentionsCount <= 0) {
-                                newMentionsCount = 0;
-                                hasAllMentionsLocal = true;
-                                showMentionDownButton(false, true);
-                            } else {
-                                sideControlsButtonsLayout.setButtonCount(ChatActivitySideControlsButtonsLayout.BUTTON_MENTION, newMentionsCount, true);
-                            }
-                            getMessagesController().markMentionMessageAsRead(message.getId(), ChatObject.isChannel(currentChat) ? currentChat.id : 0, dialog_id);
-                            message.setContentIsRead();
-                        }
+                    if (!inPreviewMode && chatMode == 0 && supportReads.allowsConsume(message.getId())) {
+                        readMention(message);
                     }
                     if (view instanceof ChatMessageCell) {
                         ChatMessageCell messageCell = (ChatMessageCell) view;
@@ -46175,7 +46171,7 @@ public class ChatActivity extends BaseFragment implements
             AndroidUtilities.createCalendarEvent(getParentActivity(), entity.date * 1000L, title, description, !entity.long_time && !entity.short_time);
             dialog.dismiss();
         });
-        options.add(R.drawable.msg_notifications, getString(R.string.RelativeDateMenuSetAReminder), () -> {
+        options.addIf(!getAccountInstance().getSupportController().blocksScheduling(), R.drawable.msg_notifications, getString(R.string.RelativeDateMenuSetAReminder), () -> {
             options.dontDismiss();
 
             AlertsCreator.createScheduleDatePickerDialog(getContext(), null, selfDialogId, entity.date, true, (notify, scheduleDate, scheduleRepeatPeriod) -> {
@@ -48390,6 +48386,7 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     updateReactionsMentionButton(true);
                     scrollToMessageId(messageId, 0, false, 0, true, 0);
+                    markSupportJumpedReactions(messageId);
                 }
             });
         } else if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_POLL_VOTES) {
@@ -48406,6 +48403,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                     updatePollVotesMentionButton(true);
                     scrollToMessageId(messageId, 0, false, 0, true, 0);
+                    markSupportJumpedReactions(messageId);
                 }
             });
         } else if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_SEARCH_UP) {
@@ -48429,6 +48427,41 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private void readMention(MessageObject message) {
+        if (message.isVoice() || message.isRoundVideo()) {
+            return;
+        }
+        newMentionsCount--;
+        if (newMentionsCount <= 0) {
+            newMentionsCount = 0;
+            hasAllMentionsLocal = true;
+            showMentionDownButton(false, true);
+        } else {
+            sideControlsButtonsLayout.setButtonCount(ChatActivitySideControlsButtonsLayout.BUTTON_MENTION, newMentionsCount, true);
+        }
+        getMessagesController().markMentionMessageAsRead(message.getId(), ChatObject.isChannel(currentChat) ? currentChat.id : 0, dialog_id);
+        message.setContentIsRead();
+    }
+
+    private void markSupportJumpedMention(int messageId) {
+        if (supportReads.allowsViewRead()) {
+            return;
+        }
+        supportReads.markJumped(messageId);
+        final MessageObject message = messagesDict[0].get(messageId);
+        if (message != null && message.messageOwner != null && message.messageOwner.media_unread && message.messageOwner.mentioned) {
+            readMention(message);
+        }
+    }
+
+    private void markSupportJumpedReactions(int messageId) {
+        if (supportReads.allowsViewRead()) {
+            return;
+        }
+        supportReads.markJumped(messageId);
+        updateMessagesVisiblePart(false);
+    }
+
     private void loadLastUnreadMention() {
         wasManualScroll = true;
         if (hasAllMentionsLocal) {
@@ -48437,6 +48470,7 @@ public class ChatActivity extends BaseFragment implements
                     hasAllMentionsLocal = false;
                     loadLastUnreadMention();
                 } else {
+                    markSupportJumpedMention(param);
                     scrollToMessageId(param, 0, false, 0, true, 0);
                 }
             });
@@ -48474,6 +48508,7 @@ public class ChatActivity extends BaseFragment implements
                         object.messageOwner.media_unread = true;
                         object.messageOwner.mentioned = true;
                     }
+                    markSupportJumpedMention(id);
                     scrollToMessageId(id, 0, false, 0, true, 0);
                 }
             }));

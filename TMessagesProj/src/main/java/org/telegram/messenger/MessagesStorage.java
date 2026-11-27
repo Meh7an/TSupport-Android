@@ -12811,6 +12811,7 @@ public class MessagesStorage extends BaseController {
     }
 
     private void putMessagesInternal(ArrayList<TLRPC.Message> messages, boolean withTransaction, boolean doNotUpdateDialogDate, int downloadMask, boolean ifNoLastMessage, int mode, long threadMessageId) {
+        getSupportController().keepStoredReactions(messages);
         if (messages != null) {
             ArrayList<TL_ephemeral.EphemeralMessage> ephemeralMessages = null;
             for (TLRPC.Message message : messages) {
@@ -16808,6 +16809,7 @@ public class MessagesStorage extends BaseController {
                     }
                 }
 
+                getSupportController().keepStoredReactions(message);
                 database.beginTransaction();
 
                 if (message.dialog_id == 0) {
@@ -17032,6 +17034,7 @@ public class MessagesStorage extends BaseController {
     // put messages in data base while load history
     public void putMessages(TLRPC.messages_Messages messages, long dialogId, int load_type, int max_id, boolean createDialog, int mode, long threadMessageId) {
         storageQueue.postRunnable(() -> {
+            getSupportController().keepStoredReactions(messages.messages);
             SQLitePreparedStatement state_messages = null;
             SQLitePreparedStatement state_messages_topics = null;
             SQLitePreparedStatement state_media = null;
@@ -18521,6 +18524,7 @@ public class MessagesStorage extends BaseController {
         SQLitePreparedStatement state_tasks = null;
         SQLiteCursor cursor = null;
         try {
+            getSupportController().keepStoredReactions(dialogs.messages);
             database.beginTransaction();
             LongSparseArray<TLRPC.Message> new_dialogMessage = new LongSparseArray<>(dialogs.messages.size());
             for (int a = 0; a < dialogs.messages.size(); a++) {

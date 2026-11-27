@@ -3,9 +3,12 @@ package org.telegram.messenger.supportmode;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BaseController;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
+
+import java.util.ArrayList;
 
 public class SupportController extends BaseController {
 
@@ -39,6 +42,9 @@ public class SupportController extends BaseController {
     private boolean backgroundTasksStarted;
     private SupportSettingsPreferences settingsPreferences;
     private SupportSettings settings;
+    private SupportSendReader sendReader;
+    private SupportDeletedUsers deletedUsers;
+    private SupportReactions reactions;
 
     public SupportController(int accountNum) {
         super(accountNum);
@@ -77,6 +83,80 @@ public class SupportController extends BaseController {
         return local != null && local.isSendAllSilently();
     }
 
+    public boolean blocksScheduling() {
+        return isActive();
+    }
+
+    public SupportChatReads createChatReads(long dialogId, int chatMode) {
+        if (!isActive()) {
+            return SupportChatReads.UNRESTRICTED;
+        }
+        final boolean savedMessages = dialogId == getUserConfig().getClientUserId();
+        return SupportChatReads.forSupportChat(chatMode == 0, savedMessages);
+    }
+
+    public void readOnSend(TLRPC.Message message, boolean deferred) {
+        final SupportSendReader local = getSendReader();
+        if (local != null) {
+            local.read(message, deferred);
+        }
+    }
+
+    public void readOnSend(long dialogId) {
+        final SupportSendReader local = getSendReader();
+        if (local != null) {
+            local.read(dialogId);
+        }
+    }
+
+    public void clearDeletedUsersReadStates(
+        ArrayList<TLRPC.Dialog> dialogs,
+        ArrayList<TLRPC.User> users
+    ) {
+        final SupportDeletedUsers local = getDeletedUsers();
+        if (local != null) {
+            local.clearReadStates(dialogs, users);
+        }
+    }
+
+    public boolean ignoresReadUpdate(TLRPC.Update update) {
+        final SupportDeletedUsers local = getDeletedUsers();
+        return local != null && local.ignoresUpdate(update);
+    }
+
+    public boolean ignoresUnreadMark(long dialogId, long taskId) {
+        final SupportDeletedUsers local = getDeletedUsers();
+        return local != null && local.ignoresUnreadMark(dialogId, taskId);
+    }
+
+    public void keepStoredReactions(ArrayList<TLRPC.Message> messages) {
+        final SupportReactions local = getReactions();
+        if (local != null) {
+            local.keepStored(messages);
+        }
+    }
+
+    public void keepStoredReactions(TLRPC.Message message) {
+        final SupportReactions local = getReactions();
+        if (local != null) {
+            local.keepStored(message);
+        }
+    }
+
+    public void keepReactions(TLRPC.Message incoming, TLRPC.Message old) {
+        final SupportReactions local = getReactions();
+        if (local != null) {
+            local.keepInMemory(incoming, old);
+        }
+    }
+
+    public void storeSentReaction(MessageObject messageObject, TLRPC.TL_error error) {
+        final SupportReactions local = getReactions();
+        if (local != null && error == null) {
+            local.storeSent(messageObject);
+        }
+    }
+
     public void startBackgroundTasks() {
         if (!isActive()) {
             return;
@@ -88,6 +168,46 @@ public class SupportController extends BaseController {
             backgroundTasksStarted = true;
         }
         FileLog.d("SupportController account " + currentAccount + " background tasks started");
+        final SupportDeletedUsers local = getDeletedUsers();
+        if (local != null) {
+            local.scheduleSweep();
+        }
+    }
+
+    private SupportSendReader getSendReader() {
+        if (!isActive()) {
+            return null;
+        }
+        synchronized (sync) {
+            if (sendReader == null) {
+                sendReader = new SupportSendReader(currentAccount);
+            }
+            return sendReader;
+        }
+    }
+
+    private SupportReactions getReactions() {
+        if (!isActive()) {
+            return null;
+        }
+        synchronized (sync) {
+            if (reactions == null) {
+                reactions = new SupportReactions(currentAccount);
+            }
+            return reactions;
+        }
+    }
+
+    private SupportDeletedUsers getDeletedUsers() {
+        if (!isActive()) {
+            return null;
+        }
+        synchronized (sync) {
+            if (deletedUsers == null) {
+                deletedUsers = new SupportDeletedUsers(currentAccount);
+            }
+            return deletedUsers;
+        }
     }
 
     private void reset() {
@@ -100,6 +220,9 @@ public class SupportController extends BaseController {
             }
             settingsPreferences = null;
             settings = null;
+            sendReader = null;
+            deletedUsers = null;
+            reactions = null;
         }
         FileLog.d("SupportController account " + currentAccount + " reset");
     }

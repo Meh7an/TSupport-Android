@@ -1940,6 +1940,8 @@ public class MessagesController extends BaseController implements NotificationCe
 
     protected void processLoadedDialogFilters(ArrayList<DialogFilter> filters, TLRPC.messages_Dialogs pinnedDialogs, TLRPC.messages_Dialogs pinnedRemoteDialogs, ArrayList<TLRPC.User> users, ArrayList<TLRPC.Chat> chats, ArrayList<TLRPC.EncryptedChat> encryptedChats, int remote, Runnable onDone) {
         Utilities.stageQueue.postRunnable(() -> {
+            getSupportController().clearDeletedUsersReadStates(pinnedDialogs != null ? pinnedDialogs.dialogs : null, users);
+            getSupportController().clearDeletedUsersReadStates(pinnedRemoteDialogs != null ? pinnedRemoteDialogs.dialogs : null, users);
 
             LongSparseArray<TLRPC.Dialog> new_dialogs_dict = new LongSparseArray<>();
             SparseArray<TLRPC.EncryptedChat> enc_chats_dict;
@@ -5380,6 +5382,7 @@ public class MessagesController extends BaseController implements NotificationCe
         getConnectionsManager().sendRequest(req, (response, error) -> {
             if (response != null) {
                 TLRPC.TL_messages_peerDialogs res = (TLRPC.TL_messages_peerDialogs) response;
+                getSupportController().clearDeletedUsersReadStates(res.dialogs, res.users);
                 ArrayList<TLRPC.Update> arrayList = new ArrayList<>();
                 for (int a = 0; a < res.dialogs.size(); a++) {
                     TLRPC.Dialog dialog = res.dialogs.get(a);
@@ -10078,7 +10081,7 @@ public class MessagesController extends BaseController implements NotificationCe
     public void processLoadedMessages(TLRPC.messages_Messages messagesRes, int resCount, long dialogId, long mergeDialogId, int count, int max_id, int offset_date, boolean isCache, int classGuid,
                                       int first_unread, int last_message_id, int unread_count, int last_date, int load_type, boolean isEnd, int mode, long threadMessageId, int loadIndex, boolean queryFromServer, int mentionsCount, boolean needProcess, boolean isTopic, Timer loaderLogger) {
         if (BuildVars.LOGS_ENABLED) {
-            FileLog.d("processLoadedMessages size " + messagesRes.messages.size() + " in chat " + dialogId + " topic_id " + threadMessageId + " count " + count + " max_id " + max_id + " cache " + isCache + " guid " + classGuid + " load_type " + load_type + " last_message_id " + last_message_id + " index " + loadIndex + " firstUnread " + first_unread + " unread_count " + unread_count + " last_date " + last_date + " queryFromServer " + queryFromServer + " isTopic " + isTopic + " mode " + mode);
+            FileLog.d("processLoadedMessages size " + messagesRes.messages.size() + " in chat " + dialogId + " topic_id" + threadMessageId + " count " + count + " max_id " + max_id + " cache " + isCache + " guid " + classGuid + " load_type " + load_type + " last_message_id " + last_message_id + " index " + loadIndex + " firstUnread " + first_unread + " unread_count " + unread_count + " last_date " + last_date + " queryFromServer " + queryFromServer + " isTopic " + isTopic + " mode " + mode);
         }
         Timer.Task t1 = Timer.start(loaderLogger, "processLoadedMessages");
         if (mode == 0 && messagesRes.messages != null) {
@@ -11036,6 +11039,7 @@ public class MessagesController extends BaseController implements NotificationCe
             resetDialogsAll.messages.addAll(resetDialogsPinned.messages);
             resetDialogsAll.users.addAll(resetDialogsPinned.users);
             resetDialogsAll.chats.addAll(resetDialogsPinned.chats);
+            getSupportController().clearDeletedUsersReadStates(resetDialogsAll.dialogs, resetDialogsAll.users);
 
             LongSparseArray<TLRPC.Dialog> new_dialogs_dict = new LongSparseArray<>();
             LongSparseArray<ArrayList<MessageObject>> new_dialogMessage = new LongSparseArray<>();
@@ -11462,6 +11466,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void processLoadedDialogs(final TLRPC.messages_Dialogs dialogsRes, ArrayList<TLRPC.EncryptedChat> encChats, ArrayList<TLRPC.UserFull> fullUsers, int folderId, int offset, int count, int loadType, boolean resetEnd, boolean migrate, boolean fromCache) {
         Utilities.stageQueue.postRunnable(() -> {
+            getSupportController().clearDeletedUsersReadStates(dialogsRes.dialogs, dialogsRes.users);
             if (!firstGettingTask) {
                 getNewDeleteTask(null, null);
                 firstGettingTask = true;
@@ -12218,6 +12223,7 @@ public class MessagesController extends BaseController implements NotificationCe
             if (!fromCache) {
                 applyDialogsSpam(dialogsRes.dialogs);
             }
+            getSupportController().clearDeletedUsersReadStates(dialogsRes.dialogs, dialogsRes.users);
             LongSparseArray<TLRPC.Dialog> new_dialogs_dict = new LongSparseArray<>();
             LongSparseArray<ArrayList<MessageObject>> new_dialogMessage = new LongSparseArray<>();
             LongSparseArray<TLRPC.User> usersDict = new LongSparseArray<>(dialogsRes.users.size());
@@ -15301,6 +15307,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markDialogAsUnread(long dialogId, TLRPC.InputPeer peer, long taskId) {
+        if (getSupportController().ignoresUnreadMark(dialogId, taskId)) {
+            return;
+        }
         TLRPC.Dialog dialog = dialogs_dict.get(dialogId);
         if (dialog != null) {
             dialog.unread_mark = true;
@@ -15545,6 +15554,7 @@ public class MessagesController extends BaseController implements NotificationCe
         getConnectionsManager().sendRequest(req, (response, error) -> {
             if (response != null) {
                 TLRPC.TL_messages_peerDialogs res = (TLRPC.TL_messages_peerDialogs) response;
+                getSupportController().clearDeletedUsersReadStates(res.dialogs, res.users);
                 ArrayList<TLRPC.Dialog> newPinnedDialogs = new ArrayList<>(res.dialogs);
                 applyDialogsSpam(res.dialogs);
                 fetchFolderInLoadedPinnedDialogs(res);
@@ -16703,6 +16713,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
         for (int c = 0, size3 = updates.size(); c < size3; c++) {
             TLRPC.Update baseUpdate = updates.get(c);
+            if (getSupportController().ignoresReadUpdate(baseUpdate)) {
+                continue;
+            }
             if (BuildVars.LOGS_ENABLED && baseUpdate != null) {
                 FileLog.d("process update " + baseUpdate.getClass().getSimpleName());
             }
