@@ -1,13 +1,19 @@
 package org.telegram.ui.supportmode;
 
+import static org.telegram.messenger.LocaleController.formatPluralString;
+import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
 import android.view.View;
 
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportChatPeriod;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.supportmode.SupportSettings;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -15,9 +21,13 @@ import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 
-public class SupportSettingsActivity extends UniversalFragment {
+public class SupportSettingsActivity extends UniversalFragment
+    implements NotificationCenter.NotificationCenterDelegate {
 
     public static final int ID_SEND_SILENTLY = 1;
+    public static final int ID_CHATS_PERIOD = 2;
+    public static final int ID_LOAD_MORE = 3;
+    private static final int ID_PERIOD_FIRST = 100;
 
     private int highlightItemId;
 
@@ -29,6 +39,25 @@ public class SupportSettingsActivity extends UniversalFragment {
     @Override
     protected boolean useSimpleActionBar() {
         return true;
+    }
+
+    @Override
+    public boolean onFragmentCreate() {
+        getNotificationCenter().addObserver(this, NotificationCenter.dialogsNeedReload);
+        return super.onFragmentCreate();
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        getNotificationCenter().removeObserver(this, NotificationCenter.dialogsNeedReload);
+        super.onFragmentDestroy();
+    }
+
+    @Override
+    public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.dialogsNeedReload && listView != null) {
+            listView.adapter.update(true);
+        }
     }
 
     @Override
@@ -60,8 +89,12 @@ public class SupportSettingsActivity extends UniversalFragment {
         return getString(R.string.SupportSettingsTitle);
     }
 
+    private SupportController getSupport() {
+        return SupportController.getInstance(currentAccount);
+    }
+
     private SupportSettings getSettings() {
-        return SupportController.getInstance(currentAccount).getSettings();
+        return getSupport().getSettings();
     }
 
     @Override
@@ -72,15 +105,100 @@ public class SupportSettingsActivity extends UniversalFragment {
         }
         items.add(UItem.asCheck(ID_SEND_SILENTLY, getString(R.string.SupportSettingsSendSilently)).setChecked(settings.isSendAllSilently()));
         items.add(UItem.asShadow(null));
+
+        items.add(UItem.asHeader(ID_CHATS_PERIOD, getString(R.string.SupportChatLoadingHeader)));
+        final int selected = settings.getChatLoadPeriod();
+        for (int i = 0; i < SupportChatPeriod.PERIODS.length; i++) {
+            final int period = SupportChatPeriod.PERIODS[i];
+            items.add(UItem.asRadio(ID_PERIOD_FIRST + i, periodTitle(period)).setChecked(period == selected));
+        }
+        items.add(UItem.asShadow(getString(R.string.SupportChatLoadingInfo)));
+
+        final SupportChatPeriod.State state = getSupport().storedChatsState();
+        if (state.kind == SupportChatPeriod.Kind.LOADING) {
+            items.add(UItem.asButton(ID_LOAD_MORE, getString(R.string.SupportChatLoadingLoading)).setEnabled(false));
+            items.add(UItem.asShadow(null));
+        } else if (state.isHeld()) {
+            final String date = LocaleController.getInstance().getChatFullDate().format(state.holeTimestamp * 1000L);
+            items.add(UItem.asButton(ID_LOAD_MORE, getString(R.string.SupportChatLoadingLoadMore)).accent());
+            items.add(UItem.asShadow(formatString(R.string.SupportChatLoadingLoadedBackTo, date)));
+        }
+    }
+
+    private static String periodTitle(int period) {
+        switch (period) {
+            case SupportChatPeriod.DAY:
+                return formatPluralString("Days", 1);
+            case SupportChatPeriod.WEEK:
+                return formatPluralString("Weeks", 1);
+            case SupportChatPeriod.MONTH:
+                return formatPluralString("Months", 1);
+            case SupportChatPeriod.YEAR:
+                return formatPluralString("Years", 1);
+            default:
+                return getString(R.string.SupportChatLoadingAll);
+        }
     }
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         final SupportSettings settings = getSettings();
-        if (settings == null || item.id != ID_SEND_SILENTLY) {
+        if (settings == null) {
             return;
         }
-        settings.setSendAllSilently(!settings.isSendAllSilently());
+        if (item.id == ID_SEND_SILENTLY) {
+            settings.setSendAllSilently(!settings.isSendAllSilently());
+            listView.adapter.update(true);
+        } else if (item.id == ID_LOAD_MORE) {
+            final SupportChatPeriod.State state = getSupport().storedChatsState();
+            if (state.isHeld()) {
+                getSupport().loadMoreChats(state.holeTimestamp);
+            }
+        } else if (item.id >= ID_PERIOD_FIRST && item.id < ID_PERIOD_FIRST + SupportChatPeriod.PERIODS.length) {
+            selectPeriod(settings, SupportChatPeriod.PERIODS[item.id - ID_PERIOD_FIRST]);
+        }
+    }
+
+    private void selectPeriod(SupportSettings settings, int period) {
+        if (period == settings.getChatLoadPeriod()) {
+            return;
+        }
+        final int title;
+        final int text;
+        final int action;
+        switch (SupportChatPeriod.confirmation(period)) {
+            case ALL:
+                title = R.string.SupportChatLoadingAllTitle;
+                text = R.string.SupportChatLoadingAllText;
+                action = R.string.SupportChatLoadingAllAction;
+                break;
+            case YEAR:
+                title = R.string.SupportChatLoadingYearTitle;
+                text = R.string.SupportChatLoadingYearText;
+                action = R.string.SupportChatLoadingLoadAction;
+                break;
+            case MONTH:
+                title = R.string.SupportChatLoadingMonthTitle;
+                text = R.string.SupportChatLoadingMonthText;
+                action = R.string.SupportChatLoadingLoadAction;
+                break;
+            default:
+                applyPeriod(period);
+                return;
+        }
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getContext())
+            .setTitle(getString(title))
+            .setMessage(getString(text))
+            .setPositiveButton(getString(action), (dialog, which) -> applyPeriod(period))
+            .setNegativeButton(getString(R.string.Cancel), null);
+        if (period == SupportSettings.ALL_CHATS_LOAD_PERIOD) {
+            builder.makeRed(AlertDialog.BUTTON_POSITIVE);
+        }
+        builder.show();
+    }
+
+    private void applyPeriod(int period) {
+        getSupport().setChatLoadPeriod(period);
         listView.adapter.update(true);
     }
 

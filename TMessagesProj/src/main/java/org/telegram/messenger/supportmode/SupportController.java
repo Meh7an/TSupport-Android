@@ -45,6 +45,7 @@ public class SupportController extends BaseController {
     private SupportSendReader sendReader;
     private SupportDeletedUsers deletedUsers;
     private SupportReactions reactions;
+    private SupportChatListLoader chatListLoader;
 
     public SupportController(int accountNum) {
         super(accountNum);
@@ -157,6 +158,42 @@ public class SupportController extends BaseController {
         }
     }
 
+    public boolean holdsDialogs(int folderId) {
+        final SupportChatListLoader local = getChatListLoader();
+        return local != null && local.holds(folderId);
+    }
+
+    public void continueDialogLoad() {
+        final SupportChatListLoader local = getChatListLoader();
+        if (local != null) {
+            local.continueLoading();
+        }
+    }
+
+    public void setChatLoadPeriod(int period) {
+        final SupportChatListLoader local = getChatListLoader();
+        if (local != null) {
+            local.setPeriod(period);
+        }
+    }
+
+    public void loadMoreChats(int holeTimestamp) {
+        final SupportChatListLoader local = getChatListLoader();
+        if (local != null) {
+            local.loadMore(holeTimestamp);
+        }
+    }
+
+    public SupportChatPeriod.State storedChatsState() {
+        final SupportChatListLoader local = getChatListLoader();
+        return local == null ? SupportChatPeriod.State.ALL_LOADED : local.storedState();
+    }
+
+    public SupportChatPeriod.State chatListState(int... folderIds) {
+        final SupportChatListLoader local = getChatListLoader();
+        return local == null ? SupportChatPeriod.State.ALL_LOADED : local.listState(folderIds);
+    }
+
     public void startBackgroundTasks() {
         if (!isActive()) {
             return;
@@ -210,6 +247,19 @@ public class SupportController extends BaseController {
         }
     }
 
+    private SupportChatListLoader getChatListLoader() {
+        final SupportSettings local = getSettings();
+        if (local == null) {
+            return null;
+        }
+        synchronized (sync) {
+            if (chatListLoader == null) {
+                chatListLoader = new SupportChatListLoader(currentAccount, local);
+            }
+            return chatListLoader;
+        }
+    }
+
     private void reset() {
         synchronized (sync) {
             decided = false;
@@ -223,6 +273,7 @@ public class SupportController extends BaseController {
             sendReader = null;
             deletedUsers = null;
             reactions = null;
+            chatListLoader = null;
         }
         FileLog.d("SupportController account " + currentAccount + " reset");
     }

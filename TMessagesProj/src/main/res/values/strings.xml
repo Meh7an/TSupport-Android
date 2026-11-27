@@ -12177,4 +12177,22 @@
     <string name="AdsInfoCompactButton">Launch your Ad</string>
     <string name="SupportSettingsTitle">Support Settings</string>
     <string name="SupportSettingsSendSilently">Send all messages without sound</string>
+    <string name="SupportChatLoadingHeader">Load chats for a period</string>
+    <string name="SupportChatLoadingAll">All of them</string>
+    <string name="SupportChatLoadingInfo">A longer period makes the database larger. A shorter one removes older one-to-one chats from this device at the next launch, and Load more brings them back.</string>
+    <string name="SupportChatLoadingLoading">Loading chats...</string>
+    <string name="SupportChatLoadingLoadMore">Load more</string>
+    <string name="SupportChatLoadingLoadedBackTo">Chats are loaded back to %1$s.</string>
+    <string name="SupportChatLoadingAllTitle">Load All Chats?</string>
+    <string name="SupportChatLoadingAllText">This loads every chat this account has ever had, with no time limit. On a support account that can be a very large number of chats: loading can take a long time, use a lot of data and make the database on this device much larger.\n\nChoose a shorter period unless you really need all of them. Switching back later removes older one-to-one chats from this device at the next launch.</string>
+    <string name="SupportChatLoadingAllAction">Load All</string>
+    <string name="SupportChatLoadingMonthTitle">Load Chats for 1 Month?</string>
+    <string name="SupportChatLoadingMonthText">This loads every chat with activity in the last month. On a busy support account that can be many chats: loading takes a while, uses data and makes the database on this device larger.</string>
+    <string name="SupportChatLoadingYearTitle">Load Chats for 1 Year?</string>
+    <string name="SupportChatLoadingYearText">This loads every chat with activity in the last year. On a busy support account that can be many chats: loading takes a while, uses data and makes the database on this device larger.</string>
+    <string name="SupportChatLoadingLoadAction">Load</string>
+    <string name="SupportChatLoadingSearchPeriod">Load chats for a period</string>
+    <string name="SupportChatLoadingSearchLoadMore">Load more chats</string>
+    <string name="SupportChatLoadingLoadingMore">Loading...</string>
+    <string name="SupportChatLoadingFolderLimit">Older chats are not loaded, so this folder may be missing some.</string>
 </resources>

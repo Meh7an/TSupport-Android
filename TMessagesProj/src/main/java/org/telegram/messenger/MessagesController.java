@@ -10627,6 +10627,9 @@ public class MessagesController extends BaseController implements NotificationCe
         if (loadingDialogs.get(folderId) || resetingDialogs) {
             return;
         }
+        if (!fromCache && getSupportController().holdsDialogs(folderId)) {
+            return;
+        }
         loadingDialogs.put(folderId, true);
         getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
         if (BuildVars.LOGS_ENABLED) {
@@ -11249,6 +11252,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (totalDialogsLoadCount < 400 && dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] != -1 && dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] != Integer.MAX_VALUE) {
                     loadDialogs(0, 0, 100, false);
                 }
+                getSupportController().continueDialogLoad();
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             });
         });
@@ -11505,6 +11509,8 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                         dialogsEndReached.put(folderId, true);
                         serverDialogsEndReached.put(folderId, true);
+                    } else if (getSupportController().holdsDialogs(folderId)) {
+                        dialogsEndReached.put(folderId, true);
                     } else {
                         loadDialogs(folderId, 0, count, false);
                     }
@@ -11952,6 +11958,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (!added && loadType == DIALOGS_LOAD_TYPE_CACHE && dialogsEndReached.get(folderId)) {
                         loadDialogs(folderId, 0, count, false);
                     }
+                    getSupportController().continueDialogLoad();
                 }
                 migrateDialogs(getUserConfig().migrateOffsetId, getUserConfig().migrateOffsetDate, getUserConfig().migrateOffsetUserId, getUserConfig().migrateOffsetChatId, getUserConfig().migrateOffsetChannelId, getUserConfig().migrateOffsetAccess);
                 if (!dialogsToReload.isEmpty()) {

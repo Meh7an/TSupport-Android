@@ -261,6 +261,7 @@ import org.telegram.ui.Components.SwipeGestureSettingsView;
 import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.Components.ViewPagerFixed;
 import org.telegram.ui.Stories.DialogStoriesCell;
+import org.telegram.ui.supportmode.SupportLoadMoreCell;
 import org.telegram.ui.Stories.StoriesController;
 import org.telegram.ui.Stories.StoriesListPlaceProvider;
 import org.telegram.ui.Stories.UserListPoller;
@@ -7871,6 +7872,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void onItemClick(View view, int position, RecyclerListView.Adapter adapter, float x, float y) {
         if (getParentActivity() == null) {
+            return;
+        }
+        if (view instanceof SupportLoadMoreCell) {
+            ((SupportLoadMoreCell) view).loadMore();
             return;
         }
         long dialogId = 0;

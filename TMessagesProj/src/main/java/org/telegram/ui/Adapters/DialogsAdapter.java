@@ -77,6 +77,7 @@ import org.telegram.ui.Components.PullForegroundDrawable;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.Stories.DialogStoriesCell;
+import org.telegram.ui.supportmode.SupportLoadMoreCell;
 import org.telegram.ui.Stories.StoriesController;
 import org.telegram.ui.Stories.StoriesListPlaceProvider;
 import org.telegram.ui.community.CommunityUtils;
@@ -111,7 +112,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             VIEW_TYPE_GRAY_SECTION = 20,
             VIEW_TYPE_FORWARD_TO_STORIES_CELL = 21,
             VIEW_TYPE_HEADER_3 = 22,
-            VIEW_TYPE_DIALOG_COMMUNITY = 23;
+            VIEW_TYPE_DIALOG_COMMUNITY = 23,
+            VIEW_TYPE_SUPPORT_LOAD_MORE = 24;
 
     private Context mContext;
     private ArchiveHintCell archiveHintCell;
@@ -818,6 +820,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 view = new LastEmptyView(mContext);
                 break;
             }
+            case VIEW_TYPE_SUPPORT_LOAD_MORE: {
+                view = new SupportLoadMoreCell(mContext, currentAccount);
+                break;
+            }
             case VIEW_TYPE_NEW_CHAT_HINT: {
                 view = new TextInfoPrivacyCell(mContext) {
 
@@ -936,6 +942,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     @Override
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int i) {
         switch (holder.getItemViewType()) {
+            case VIEW_TYPE_SUPPORT_LOAD_MORE: {
+                ((SupportLoadMoreCell) holder.itemView).bind(dialogsType, folderId);
+                break;
+            }
             case VIEW_TYPE_FORWARD_TO_STORIES_CELL: {
                 TLRPC.Dialog nextDialog = (TLRPC.Dialog) getItem(i + 1);
 
@@ -1845,7 +1855,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 }
             }
 
-            if (communityId == 0 && !forceShowEmptyCell && dialogsType != 7 && dialogsType != 8 && !MessagesController.getInstance(currentAccount).isDialogsEndReached(folderId)) {
+            if (communityId == 0 && !isOnlySelect && !forceShowEmptyCell && SupportLoadMoreCell.isShown(currentAccount, dialogsType, folderId, dialogsCount)) {
+                itemInternals.add(new ItemInternal(VIEW_TYPE_SUPPORT_LOAD_MORE));
+                itemInternals.add(new ItemInternal(VIEW_TYPE_LAST_EMPTY));
+            } else if (communityId == 0 && !forceShowEmptyCell && dialogsType != 7 && dialogsType != 8 && !MessagesController.getInstance(currentAccount).isDialogsEndReached(folderId)) {
                 if (dialogsCount != 0) {
                     itemInternals.add(new ItemInternal(VIEW_TYPE_FLICKER));
                 }
