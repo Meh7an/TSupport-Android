@@ -12252,4 +12252,8 @@
     <string name="SupportTemplatesNoticeKeys">K: %1$s</string>
     <string name="SupportTemplatesNoticeAnswer">A: %1$s</string>
     <string name="SupportTemplatesNoticeOldFile">(old file saved at \'%1$s.old\')</string>
+    <string name="SupportTemplatesPanelSearchPlaceholder">Search for templates</string>
+    <string name="SupportTemplatesPanelSearchHint">Search by question, keys or value</string>
+    <string name="SupportTemplatesOpen">Templates</string>
+    <string name="SupportTemplatesClose">Close Templates</string>
 </resources>

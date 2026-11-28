@@ -206,6 +206,7 @@ import org.telegram.messenger.supportmode.SupportChatReads;
 import org.telegram.ui.supportmode.SupportChatDivider;
 import org.telegram.ui.supportmode.SupportChatSwitcher;
 import org.telegram.ui.supportmode.SupportClaimScreens;
+import org.telegram.ui.supportmode.SupportTemplatesComposer;
 import org.telegram.messenger.utils.FBool;
 import org.telegram.messenger.utils.PhotoUtilities;
 import org.telegram.messenger.utils.RectFMergeBounding;
@@ -7381,7 +7382,7 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             protected boolean canOpen() {
-                return bottomOverlay.getVisibility() != View.VISIBLE || searchingForUser;
+                return (bottomOverlay.getVisibility() != View.VISIBLE || searchingForUser) && !SupportTemplatesComposer.isOpen(chatActivityEnterView);
             }
 
             @Override
@@ -8289,6 +8290,7 @@ public class ChatActivity extends BaseFragment implements
         checkSendButtonBlockedByTyping(false);
 
         chatInputBubbleContainer.addView(chatActivityEnterView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM, 7, 0, 7, 0));
+        SupportTemplatesComposer.attachPanel(chatActivityEnterView, contentView, contentView.indexOfChild(mentionContainer) + 1, glassBackgroundDrawableFactoryFrosted, blurredBackgroundColorProviderWhite, themeDelegate, this::onSupportTemplatesPanel);
 
         int chatListIndex = contentView.indexOfChild(chatListView);
         chatListIndex = chatListIndex < 0 ? contentView.getChildCount() : (chatListIndex + 1);
@@ -31651,6 +31653,7 @@ public class ChatActivity extends BaseFragment implements
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
+        SupportTemplatesComposer.close(chatActivityEnterView);
         scrolling = false;
         if (scrimPopupWindow != null) {
             scrimPopupWindow.setPauseNotifications(false);
@@ -36427,6 +36430,10 @@ public class ChatActivity extends BaseFragment implements
         }
         if (channelMembershipMenu != null && channelMembershipMenu.isShowing()) {
             if (invoked) channelMembershipMenu.dismiss();
+            return false;
+        }
+        if (SupportTemplatesComposer.isOpen(chatActivityEnterView)) {
+            if (invoked) SupportTemplatesComposer.cancel(chatActivityEnterView);
             return false;
         }
         final Bulletin bulletin = Bulletin.getVisibleBulletin();
@@ -47996,6 +48003,18 @@ public class ChatActivity extends BaseFragment implements
         }
         if (mentionContainer != null) {
             mentionContainer.setTranslationY(mentionContainer.isReversed() ? dp(5) : -margin);
+        }
+        SupportTemplatesComposer.setBottomOffset(chatActivityEnterView, margin);
+    }
+
+    private void onSupportTemplatesPanel(boolean open) {
+        if (mentionContainer == null || mentionContainer.getAdapter() == null) {
+            return;
+        }
+        if (open) {
+            mentionContainer.updateVisibility(false);
+        } else {
+            mentionContainer.getAdapter().searchUsernameOrHashtag(chatActivityEnterView.getFieldText(), chatActivityEnterView.getCursorPosition(), messages, false, false);
         }
     }
 

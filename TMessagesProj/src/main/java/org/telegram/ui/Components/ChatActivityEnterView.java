@@ -220,6 +220,7 @@ import org.telegram.ui.iv.RichHtml;
 import org.telegram.ui.iv.RichMessageConvert;
 import org.telegram.ui.supportmode.SupportChatSwitcher;
 import org.telegram.ui.supportmode.SupportDoneButton;
+import org.telegram.ui.supportmode.SupportTemplatesComposer;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -4129,6 +4130,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         });
         messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.LEFT, 2, 0, 0, 0));
+        supportTemplates = SupportTemplatesComposer.create(this, parentFragment, messageEditTextContainer, emojiButton, resourcesProvider);
         setEmojiButtonImage(false, false);
 
         deleteRichDraftButton = new ImageView(context);
@@ -7299,6 +7301,19 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private boolean supportSwitchRequested;
     private SupportDoneButton supportDone;
+    private SupportTemplatesComposer supportTemplates;
+
+    public SupportTemplatesComposer getSupportTemplates() {
+        return supportTemplates;
+    }
+
+    public boolean isAttachInInput() {
+        return attachButton != null && attachButtonAlpha > 0;
+    }
+
+    public View getAttachLayout() {
+        return attachLayout;
+    }
     private ActionBarMenuSubItem supportSendWithoutSwitchingButton;
     private boolean dismissSendPreviewSent;
     private final Runnable dismissSendPreview = () -> {
@@ -8057,6 +8072,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         public boolean dispatchKeyEvent(KeyEvent event) {
             if (preventInput) {
                 return false;
+            }
+            if (supportTemplates != null && supportTemplates.onKeyEvent(event)) {
+                return true;
             }
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.isCtrlPressed() && !event.isAltPressed() && handleFormattingShortcut(event)) {
                 return true;
@@ -20711,7 +20729,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean isCaptionNearAttach() {
-        return messageEditText != null && (!TextUtils.isEmpty(messageEditText.getCaption()) || messageEditText.isNearRightCaption(dp(DEFAULT_HEIGHT))) || LocaleController.isRTL;
+        final int supportTemplatesWidth = supportTemplates != null ? supportTemplates.nearAttachWidth() : 0;
+        return messageEditText != null && (!TextUtils.isEmpty(messageEditText.getCaption()) || messageEditText.isNearRightCaption(dp(DEFAULT_HEIGHT) + supportTemplatesWidth)) || LocaleController.isRTL;
     }
 
     public boolean isInTopViewVisibilityAnimating() {
