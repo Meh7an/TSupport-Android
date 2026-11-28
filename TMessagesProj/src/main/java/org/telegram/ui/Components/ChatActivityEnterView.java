@@ -298,6 +298,10 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         void onMessageSend(CharSequence message, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars);
 
+        default void prepareSupportSwitch() {}
+
+        default void dropSupportSwitch() {}
+
         void needSendTyping();
 
         void onTextChanged(CharSequence text, boolean bigChange, boolean fromDraft);
@@ -4952,7 +4956,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if ((messageSendPreview != null && messageSendPreview.isShowing()) || (runningAnimationAudio != null && runningAnimationAudio.isRunning()) || moveToSendStateRunnable != null) {
                 return;
             }
-            sendMessage();
+            sendMessageAndSwitch();
         });
         sendButton.setOnLongClickListener(this::onSendLongClick);
         if (AndroidUtilities.isAccessibilityScreenReaderEnabled()) {
@@ -7302,6 +7306,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
 
+    private boolean supportSwitchRequested;
     private boolean dismissSendPreviewSent;
     private final Runnable dismissSendPreview = () -> {
         if (messageSendPreview != null) {
@@ -8485,7 +8490,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                     return true;
                 } else if (keyCode == KeyEvent.KEYCODE_ENTER && !keyEvent.isShiftPressed() && (sendByEnter ? !keyEvent.isCtrlPressed() : keyEvent.isCtrlPressed()) && keyEvent.getAction() == KeyEvent.ACTION_DOWN && editingMessageObject == null) {
-                    sendMessage();
+                    sendMessageAndSwitch();
                     return true;
                 }
                 return false;
@@ -8496,11 +8501,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             public boolean onEditorAction(TextView textView, int i, KeyEvent keyEvent) {
                 if (i == EditorInfo.IME_ACTION_SEND) {
-                    sendMessage();
+                    sendMessageAndSwitch();
                     return true;
                 } else if (keyEvent != null && i == EditorInfo.IME_NULL) {
                     if (!keyEvent.isShiftPressed() && (sendByEnter ? !keyEvent.isCtrlPressed() : keyEvent.isCtrlPressed()) && keyEvent.getAction() == KeyEvent.ACTION_DOWN && editingMessageObject == null) {
-                        sendMessage();
+                        sendMessageAndSwitch();
                         return true;
                     }
                 }
@@ -8615,7 +8620,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 if (innerTextChange == 0) {
                     if (nextChangeIsSend) {
-                        sendMessage();
+                        sendMessageAndSwitch();
                         nextChangeIsSend = false;
                     }
                     if (processChange) {
@@ -11735,6 +11740,23 @@ public class ChatActivityEnterView extends FrameLayout implements
         isRecordingStateChanged();
     }
 
+    private void sendMessageAndSwitch() {
+        supportSwitchRequested = true;
+        try {
+            sendMessage();
+        } finally {
+            supportSwitchRequested = false;
+        }
+    }
+
+    private boolean prepareSupportSwitch(int scheduleDate, long payStars) {
+        final boolean switches = supportSwitchRequested && delegate != null && scheduleDate == 0 && payStars == 0 && !isInScheduleMode();
+        if (switches) {
+            delegate.prepareSupportSwitch();
+        }
+        return switches;
+    }
+
     public boolean sendMessage() {
         if (dictation != null && dictation.isBusy()) {
             return false; // [DICTATION] Enhance / style in progress: never send the old text
@@ -11870,6 +11892,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 millisecondsRecorded = 0;
                 return;
             } else if (richDraftActive && richDraftMessage != null) {
+                prepareSupportSwitch(scheduleDate, payStars);
                 sendRichDraft(notify, scheduleDate, scheduleRepeatPeriod, payStars);
                 return;
             }
@@ -11889,6 +11912,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (checkPremiumAnimatedEmoji(currentAccount, dialog_id, parentFragment, null, message)) {
                 return;
             }
+            final boolean supportSwitch = prepareSupportSwitch(scheduleDate, payStars);
             if (processSendingText(message, notify, scheduleDate, scheduleRepeatPeriod, payStars)) {
                 if (delegate.hasForwardingMessages() || (scheduleDate != 0 && !isInScheduleMode()) || isInScheduleMode()) {
                     if (messageEditText != null) {
@@ -11915,6 +11939,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (delegate != null) {
                     delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);
                 }
+            } else if (supportSwitch) {
+                delegate.dropSupportSwitch();
             }
             updateSendButtonPaid();
         };

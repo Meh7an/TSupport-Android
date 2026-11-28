@@ -28,7 +28,14 @@ public class SupportSettingsActivity extends UniversalFragment
     public static final int ID_CHATS_PERIOD = 2;
     public static final int ID_LOAD_MORE = 3;
     public static final int ID_FIX_CHATS_ORDER = 4;
+    public static final int ID_SWITCHING = 6;
     private static final int ID_PERIOD_FIRST = 100;
+    private static final int ID_SWITCH_FIRST = 200;
+    private static final SupportSettings.SwitchBehavior[] SWITCH_BEHAVIORS = {
+        SupportSettings.SwitchBehavior.NONE,
+        SupportSettings.SwitchBehavior.NEXT,
+        SupportSettings.SwitchBehavior.PREVIOUS
+    };
 
     private int highlightItemId;
 
@@ -104,6 +111,13 @@ public class SupportSettingsActivity extends UniversalFragment
         if (settings == null) {
             return;
         }
+        items.add(UItem.asHeader(ID_SWITCHING, getString(R.string.SupportSwitchingHeader)));
+        final SupportSettings.SwitchBehavior behavior = settings.getSwitchBehavior();
+        for (int i = 0; i < SWITCH_BEHAVIORS.length; i++) {
+            items.add(UItem.asRadio(ID_SWITCH_FIRST + i, switchTitle(SWITCH_BEHAVIORS[i])).setChecked(SWITCH_BEHAVIORS[i] == behavior));
+        }
+        items.add(UItem.asShadow(null));
+
         items.add(UItem.asCheck(ID_SEND_SILENTLY, getString(R.string.SupportSettingsSendSilently)).setChecked(settings.isSendAllSilently()));
         items.add(UItem.asShadow(null));
 
@@ -126,6 +140,17 @@ public class SupportSettingsActivity extends UniversalFragment
             final String date = LocaleController.getInstance().getChatFullDate().format(state.holeTimestamp * 1000L);
             items.add(UItem.asButton(ID_LOAD_MORE, getString(R.string.SupportChatLoadingLoadMore)).accent());
             items.add(UItem.asShadow(formatString(R.string.SupportChatLoadingLoadedBackTo, date)));
+        }
+    }
+
+    private static String switchTitle(SupportSettings.SwitchBehavior behavior) {
+        switch (behavior) {
+            case NEXT:
+                return getString(R.string.SupportSwitchingNext);
+            case PREVIOUS:
+                return getString(R.string.SupportSwitchingPrevious);
+            default:
+                return getString(R.string.SupportSwitchingJustSend);
         }
     }
 
@@ -161,6 +186,9 @@ public class SupportSettingsActivity extends UniversalFragment
             if (state.isHeld()) {
                 getSupport().loadMoreChats(state.holeTimestamp);
             }
+        } else if (item.id >= ID_SWITCH_FIRST && item.id < ID_SWITCH_FIRST + SWITCH_BEHAVIORS.length) {
+            settings.setSwitchBehavior(SWITCH_BEHAVIORS[item.id - ID_SWITCH_FIRST]);
+            listView.adapter.update(true);
         } else if (item.id >= ID_PERIOD_FIRST && item.id < ID_PERIOD_FIRST + SupportChatPeriod.PERIODS.length) {
             selectPeriod(settings, SupportChatPeriod.PERIODS[item.id - ID_PERIOD_FIRST]);
         }

@@ -1,0 +1,229 @@
+package org.telegram.ui.supportmode;
+
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.ViewGroup;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.supportmode.SupportChatWalk;
+import org.telegram.messenger.supportmode.SupportController;
+import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.ui.ActionBar.INavigationLayout;
+import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.BackButtonMenu;
+import org.telegram.ui.Components.CubicBezierInterpolator;
+
+public final class SupportChatSwitcher implements NotificationCenter.NotificationCenterDelegate {
+
+    private static final int VISITED_LIMIT = 50;
+    private static final int PRELOAD_COUNT = 50;
+    private static final long PRELOAD_INTERVAL_MS = 1000;
+    private static final long FADE_DURATION_MS = 200;
+
+    private final ChatActivity chat;
+    private final int account;
+    private final int preloadGuid = ConnectionsManager.generateClassGuid();
+    private final Runnable preloadRunnable = this::preload;
+    private long pendingTarget = SupportChatWalk.NO_TARGET;
+    private long preloadedTarget = SupportChatWalk.NO_TARGET;
+    private long lastPreloadAt;
+    private boolean preloadScheduled;
+    private boolean visible;
+
+    private SupportChatSwitcher(ChatActivity chat) {
+        this.chat = chat;
+        this.account = chat.getCurrentAccount();
+    }
+
+    public static SupportChatSwitcher create(ChatActivity chat) {
+        if (!SupportController.getInstance(chat.getCurrentAccount()).isActive()) {
+            return null;
+        }
+        return new SupportChatSwitcher(chat);
+    }
+
+    public void prepare(boolean switches) {
+        pendingTarget = switches && applies() ? currentTarget() : SupportChatWalk.NO_TARGET;
+    }
+
+    public void drop() {
+        pendingTarget = SupportChatWalk.NO_TARGET;
+    }
+
+    public void afterSend() {
+        final long target = pendingTarget;
+        pendingTarget = SupportChatWalk.NO_TARGET;
+        if (target != SupportChatWalk.NO_TARGET) {
+            AndroidUtilities.runOnUIThread(() -> switchTo(target));
+        }
+    }
+
+    public void onResume() {
+        if (visible) {
+            return;
+        }
+        visible = true;
+        final NotificationCenter center = NotificationCenter.getInstance(account);
+        center.addObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
+        center.addObserver(this, NotificationCenter.supportSettingsDidChange);
+        schedulePreload();
+    }
+
+    public void onPause() {
+        if (!visible) {
+            return;
+        }
+        visible = false;
+        final NotificationCenter center = NotificationCenter.getInstance(account);
+        center.removeObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
+        center.removeObserver(this, NotificationCenter.supportSettingsDidChange);
+        AndroidUtilities.cancelRunOnUIThread(preloadRunnable);
+        preloadScheduled = false;
+    }
+
+    @Override
+    public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.dialogsUnreadCounterChanged
+            || id == NotificationCenter.supportSettingsDidChange) {
+            schedulePreload();
+        }
+    }
+
+    private SupportController support() {
+        return SupportController.getInstance(account);
+    }
+
+    private long currentTarget() {
+        return support().switchTarget(chat.getDialogId(), chat.getDialogFilterId());
+    }
+
+    private boolean applies() {
+        return support().switchesAfterSend()
+            && chat.getDialogId() != 0
+            && chat.getChatMode() == 0
+            && chat.getThreadId() == 0
+            && !chat.isTopic
+            && !chat.isInPreviewMode()
+            && !chat.isInsideContainer;
+    }
+
+    private boolean isTopFragment() {
+        final INavigationLayout layout = chat.getParentLayout();
+        return layout != null
+            && layout.getLastFragment() == chat
+            && !chat.isPaused()
+            && chat.getParentActivity() != null;
+    }
+
+    private void switchTo(long target) {
+        if (!applies() || !isTopFragment()) {
+            return;
+        }
+        final ChatActivity next = createChat(target);
+        if (next == null) {
+            return;
+        }
+        final ViewGroup layoutView = chat.getParentLayout().getView();
+        final Bitmap snapshot = snapshot(layoutView);
+        support().releaseClaim(() -> {
+        });
+        BackButtonMenu.addToPulledDialogsAsNewest(
+            chat,
+            chat.getCurrentChat(),
+            chat.getCurrentUser(),
+            chat.getDialogId(),
+            chat.getDialogFolderId(),
+            chat.getDialogFilterId(),
+            VISITED_LIMIT
+        );
+        chat.supportReplaceWith(next);
+        if (snapshot != null) {
+            fadeOut(layoutView, snapshot);
+        }
+    }
+
+    private ChatActivity createChat(long target) {
+        final Bundle args = new Bundle();
+        if (DialogObject.isEncryptedDialog(target)) {
+            args.putInt("enc_id", DialogObject.getEncryptedChatId(target));
+        } else if (DialogObject.isUserDialog(target)) {
+            args.putLong("user_id", target);
+        } else if (DialogObject.isChatDialog(target)) {
+            args.putLong("chat_id", -target);
+        } else {
+            return null;
+        }
+        args.putInt("dialog_folder_id", chat.getDialogFolderId());
+        args.putInt("dialog_filter_id", chat.getDialogFilterId());
+        return new ChatActivity(args);
+    }
+
+    private static Bitmap snapshot(ViewGroup view) {
+        if (view.getWidth() <= 0 || view.getHeight() <= 0) {
+            return null;
+        }
+        try {
+            return AndroidUtilities.snapshotView(view);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+
+    private static void fadeOut(ViewGroup view, Bitmap snapshot) {
+        final BitmapDrawable drawable = new BitmapDrawable(view.getResources(), snapshot);
+        drawable.setBounds(0, 0, snapshot.getWidth(), snapshot.getHeight());
+        view.getOverlay().add(drawable);
+        final ValueAnimator animator = ValueAnimator.ofInt(255, 0);
+        animator.setDuration(FADE_DURATION_MS);
+        animator.setInterpolator(CubicBezierInterpolator.DEFAULT);
+        animator.addUpdateListener(
+            animation -> drawable.setAlpha((int) animation.getAnimatedValue())
+        );
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                view.getOverlay().remove(drawable);
+                snapshot.recycle();
+            }
+        });
+        animator.start();
+    }
+
+    private void schedulePreload() {
+        if (!visible || preloadScheduled) {
+            return;
+        }
+        preloadScheduled = true;
+        final long now = SystemClock.elapsedRealtime();
+        final long wait = Math.max(0, lastPreloadAt + PRELOAD_INTERVAL_MS - now);
+        AndroidUtilities.runOnUIThread(preloadRunnable, wait);
+    }
+
+    private void preload() {
+        preloadScheduled = false;
+        if (!visible || !applies()) {
+            return;
+        }
+        lastPreloadAt = SystemClock.elapsedRealtime();
+        final long target = currentTarget();
+        if (target == SupportChatWalk.NO_TARGET
+            || target == preloadedTarget
+            || DialogObject.isEncryptedDialog(target)) {
+            return;
+        }
+        preloadedTarget = target;
+        MessagesController.getInstance(account).loadMessages(
+            target, 0, false, PRELOAD_COUNT, 0, 0, false, 0, preloadGuid, 0, 0, 0, 0, 0, 0, false
+        );
+    }
+}

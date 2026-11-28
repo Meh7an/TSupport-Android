@@ -410,6 +410,40 @@ public class SupportController extends BaseController {
         }
     }
 
+    public boolean switchesAfterSend() {
+        final SupportSettings local = getSettings();
+        return local != null && local.getSwitchBehavior() != SupportSettings.SwitchBehavior.NONE;
+    }
+
+    public long switchTarget(long dialogId, int filterId) {
+        final SupportSettings local = getSettings();
+        if (local == null) {
+            return SupportChatWalk.NO_TARGET;
+        }
+        switch (local.getSwitchBehavior()) {
+            case NEXT:
+                return unreadChat(dialogId, filterId, null, true);
+            case PREVIOUS:
+                return unreadChat(dialogId, filterId, null, false);
+            default:
+                return SupportChatWalk.NO_TARGET;
+        }
+    }
+
+    public long unreadChat(long dialogId, int filterId, long[] searchResults, boolean downward) {
+        final SupportChatListLoader loader = getChatListLoader();
+        final SupportChatOrder order = getChatOrder();
+        if (loader == null || order == null) {
+            return SupportChatWalk.NO_TARGET;
+        }
+        final long target = new SupportChatSwitch(currentAccount, loader, order, dialogId)
+            .target(filterId, searchResults, downward);
+        FileLog.d("SupportController account " + currentAccount + " unread "
+            + (downward ? "next" : "previous") + " in filter " + filterId + ": "
+            + (target == SupportChatWalk.NO_TARGET ? "none" : "found"));
+        return target;
+    }
+
     private void routeReceivedDraft(
         long dialogId,
         TLRPC.DraftMessage draft,

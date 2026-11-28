@@ -12199,4 +12199,8 @@
     <string name="SupportChatLoadingFolderLimit">Older chats are not loaded, so this folder may be missing some.</string>
     <string name="SupportClaimsTaken">✋️ chat taken</string>
     <string name="SupportClaimsHere">✋️ %1$s is here</string>
+    <string name="SupportSwitchingHeader">After sending</string>
+    <string name="SupportSwitchingJustSend">Just send the reply</string>
+    <string name="SupportSwitchingNext">Send and switch to next</string>
+    <string name="SupportSwitchingPrevious">Send and switch to previous</string>
 </resources>

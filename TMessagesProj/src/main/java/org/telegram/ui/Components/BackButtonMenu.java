@@ -449,6 +449,37 @@ public class BackButtonMenu {
             parentLayout.getPulledDialogs().add(d);
         }
     }
+    public static void addToPulledDialogsAsNewest(BaseFragment thisFragment, TLRPC.Chat chat, TLRPC.User user, long dialogId, int folderId, int filterId, int limit) {
+        if (chat == null && user == null || thisFragment == null) {
+            return;
+        }
+        final INavigationLayout parentLayout = thisFragment.getParentLayout();
+        if (parentLayout == null) {
+            return;
+        }
+        if (parentLayout.getPulledDialogs() == null) {
+            parentLayout.setPulledDialogs(new ArrayList<>());
+        }
+        final List<PulledDialog> pulledDialogs = parentLayout.getPulledDialogs();
+        for (int i = pulledDialogs.size() - 1; i >= 0; i--) {
+            if (pulledDialogs.get(i).topic == null && pulledDialogs.get(i).dialogId == dialogId) {
+                pulledDialogs.remove(i);
+            }
+        }
+        final PulledDialog d = new PulledDialog();
+        d.activity = ChatActivity.class;
+        d.stackIndex = parentLayout.getFragmentStack().indexOf(thisFragment);
+        d.dialogId = dialogId;
+        d.filterId = filterId;
+        d.folderId = folderId;
+        d.chat = chat;
+        d.user = user;
+        pulledDialogs.add(d);
+        while (pulledDialogs.size() > limit) {
+            pulledDialogs.remove(0);
+        }
+    }
+
     public static void clearPulledDialogs(BaseFragment thisFragment, int fromIndex) {
         if (thisFragment == null) {
             return;

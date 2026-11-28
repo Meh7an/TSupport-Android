@@ -203,6 +203,7 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.camera.CameraView;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.supportmode.SupportChatReads;
+import org.telegram.ui.supportmode.SupportChatSwitcher;
 import org.telegram.ui.supportmode.SupportClaimScreens;
 import org.telegram.messenger.utils.FBool;
 import org.telegram.messenger.utils.PhotoUtilities;
@@ -971,6 +972,7 @@ public class ChatActivity extends BaseFragment implements
     private boolean historyPreloaded;
     private SupportChatReads supportReads = SupportChatReads.UNRESTRICTED;
     private int supportClaimToken;
+    private SupportChatSwitcher supportSwitcher;
     private int migrated_to;
     private boolean firstMessagesLoaded;
     private boolean clearOnLoad;
@@ -2136,6 +2138,23 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
             }
+            if (supportSwitcher != null) {
+                supportSwitcher.afterSend();
+            }
+        }
+
+        @Override
+        public void prepareSupportSwitch() {
+            if (supportSwitcher != null) {
+                supportSwitcher.prepare(true);
+            }
+        }
+
+        @Override
+        public void dropSupportSwitch() {
+            if (supportSwitcher != null) {
+                supportSwitcher.drop();
+            }
         }
 
         @Override
@@ -2912,6 +2931,7 @@ public class ChatActivity extends BaseFragment implements
         getNotificationCenter().addWeakObserver(this, NotificationCenter.closeChats);
         linksHidden = getMessagesController().isUntrustedDialog(dialog_id);
         supportReads = getAccountInstance().getSupportController().createChatReads(dialog_id, chatMode);
+        supportSwitcher = SupportChatSwitcher.create(this);
 
         if (chatMode != MODE_SCHEDULED) {
             if (threadMessageId == 0) {
@@ -3420,6 +3440,9 @@ public class ChatActivity extends BaseFragment implements
         getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
         super.onFragmentDestroy();
         supportClaimToken = SupportClaimScreens.updateChat(this, supportClaimToken, false);
+        if (supportSwitcher != null) {
+            supportSwitcher.onPause();
+        }
         if (messageMetricsView != null) {
             messageMetricsView.finish();
         }
@@ -11882,6 +11905,11 @@ public class ChatActivity extends BaseFragment implements
             replacingChatActivity = true;
             presentFragment(chatActivity, true);
         }
+    }
+
+    public void supportReplaceWith(ChatActivity chatActivity) {
+        replacingChatActivity = true;
+        presentFragment(chatActivity, true, true);
     }
 
     private ArrayList<TLRPC.Chat> nextChannels;
@@ -31437,6 +31465,9 @@ public class ChatActivity extends BaseFragment implements
             getNotificationsController().setOpenedDialogId(dialog_id, getTopicId());
         }
         supportClaimToken = SupportClaimScreens.updateChat(this, supportClaimToken, true);
+        if (supportSwitcher != null) {
+            supportSwitcher.onResume();
+        }
         getMessagesController().setLastVisibleDialogId(dialog_id, chatMode == MODE_SCHEDULED, true);
         if (scrollToTopOnResume) {
             if (scrollToTopUnReadOnResume && scrollToMessage != null) {
@@ -31613,6 +31644,9 @@ public class ChatActivity extends BaseFragment implements
             getNotificationsController().setOpenedDialogId(0, 0);
         }
         supportClaimToken = SupportClaimScreens.updateChat(this, supportClaimToken, false);
+        if (supportSwitcher != null) {
+            supportSwitcher.onPause();
+        }
         Bulletin.removeDelegate(this);
         getMessagesController().setLastVisibleDialogId(dialog_id, chatMode == MODE_SCHEDULED, false);
         if (!ignoreAttachOnPause && chatActivityEnterView != null && bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.getVisibility() != View.VISIBLE) {
@@ -37265,13 +37299,22 @@ public class ChatActivity extends BaseFragment implements
             params.payStars = payStars;
             params.monoForumPeer = getSendMonoForumPeerId();
             params.suggestionParams = messageSuggestionParams;
+            if (supportSwitcher != null) {
+                supportSwitcher.prepare(scheduleDate == 0 && payStars == 0);
+            }
             getSendMessagesHelper().sendMessage(params);
             afterMessageSend();
+            if (supportSwitcher != null) {
+                supportSwitcher.afterSend();
+            }
         }
     }
 
     public void sendContacts(ArrayList<TLRPC.User> users, String caption, boolean notify, int scheduleDate, long effectId, boolean invertMedia, long payStars) {
         if (checkSlowModeAlert()) {
+            if (supportSwitcher != null) {
+                supportSwitcher.prepare(scheduleDate == 0 && payStars == 0);
+            }
             if (!TextUtils.isEmpty(caption)) {
                 SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(caption, dialog_id, null, null, null, true, null, null, null, true, 0, 0, null, false);
                 params.sendMessageChatArguments = getMessageChatSendParams();
@@ -37295,6 +37338,9 @@ public class ChatActivity extends BaseFragment implements
                 getSendMessagesHelper().sendMessage(params);
             }
             afterMessageSend();
+            if (supportSwitcher != null) {
+                supportSwitcher.afterSend();
+            }
         }
     }
 

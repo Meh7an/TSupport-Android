@@ -38,6 +38,10 @@ public final class SupportChatOrder {
         return order.sortDate(dialog.id, realDate);
     }
 
+    long listDate(TLRPC.Dialog dialog) {
+        return order.sortDate(dialog.id, realDate(SupportController.getInstance(account), dialog));
+    }
+
     boolean isHeld(long dialogId, long realDate) {
         return SupportChatCleanupRules.isHeld(order.sortDate(dialogId, realDate), realDate);
     }
