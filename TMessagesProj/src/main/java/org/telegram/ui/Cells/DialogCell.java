@@ -86,6 +86,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.supportmode.SupportController;
+import org.telegram.ui.supportmode.SupportClaimScreens;
 import org.telegram.messenger.utils.DrawableUtils;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
@@ -2141,6 +2142,20 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 if (action.message != null && !TextUtils.isEmpty(action.message.text)) {
                     currentMessagePaint = Theme.dialogs_messagePaint[paintIndex];
                 }
+            }
+
+            final CharSequence supportClaim = isDialogCell && !isTopic && !isForumCell()
+                ? SupportClaimScreens.claimLine(currentAccount, currentDialogId, resourcesProvider)
+                : null;
+            if (supportClaim != null) {
+                final Paint.FontMetricsInt metrics =
+                    Theme.dialogs_messagePaint[paintIndex].getFontMetricsInt();
+                messageString = Emoji.replaceEmoji(supportClaim, metrics, false);
+                messageNameString = null;
+                drawForwardIcon = false;
+                drawGiftIcon = false;
+                thumbsCount = 0;
+                currentMessagePaint = Theme.dialogs_messagePaint[paintIndex];
             }
 
             if (!TextUtils.isEmpty(customMessage)) {
@@ -6295,6 +6310,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         public int lastTopicsCount;
         public boolean lastDrawnPinned;
         public boolean lastDrawnHasCall;
+        public String lastDrawnSupportClaim;
 
 
         public float typingProgres;
@@ -6362,7 +6378,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             int draftHash = draftMessage == null ? 0 : draftMessage.message.hashCode() + (draftMessage.reply_to != null ? (draftMessage.reply_to.reply_to_msg_id << 16) : 0);
             boolean hasCall = chat != null && chat.call_active && chat.call_not_empty;
             boolean translated = MessagesController.getInstance(currentAccount).getTranslateController().isTranslatingDialog(currentDialogId);
+            final String supportClaim = isDialogCell && !isTopic
+                ? SupportClaimScreens.claimKey(currentAccount, currentDialogId)
+                : null;
             if (lastDrawnSizeHash == sizeHash &&
+                    Objects.equals(lastDrawnSupportClaim, supportClaim) &&
                     lastDrawnMessageId == messageHash &&
                     lastDrawnTranslated == translated &&
                     lastDrawnDialogId == currentDialogId &&
@@ -6409,6 +6429,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             lastDrawnPinned = drawPin;
             lastDrawnHasCall = hasCall;
             lastDrawnTranslated = translated;
+            lastDrawnSupportClaim = supportClaim;
 
             return true;
         }

@@ -203,6 +203,7 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.camera.CameraView;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.supportmode.SupportChatReads;
+import org.telegram.ui.supportmode.SupportClaimScreens;
 import org.telegram.messenger.utils.FBool;
 import org.telegram.messenger.utils.PhotoUtilities;
 import org.telegram.messenger.utils.RectFMergeBounding;
@@ -969,6 +970,7 @@ public class ChatActivity extends BaseFragment implements
     private boolean loadInfo;
     private boolean historyPreloaded;
     private SupportChatReads supportReads = SupportChatReads.UNRESTRICTED;
+    private int supportClaimToken;
     private int migrated_to;
     private boolean firstMessagesLoaded;
     private boolean clearOnLoad;
@@ -3417,6 +3419,7 @@ public class ChatActivity extends BaseFragment implements
         TranscribeButton.stopLocal(dialog_id); // [DICTATION] on-device transcriptions of this chat's voice messages
         getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
         super.onFragmentDestroy();
+        supportClaimToken = SupportClaimScreens.updateChat(this, supportClaimToken, false);
         if (messageMetricsView != null) {
             messageMetricsView.finish();
         }
@@ -31262,6 +31265,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void setInPreviewMode(boolean value) {
         super.setInPreviewMode(value);
+        supportClaimToken = SupportClaimScreens.updateChat(this, supportClaimToken, !paused);
         if (currentUser != null && audioCallIconItem != null) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(currentUser.id);
             if (userFull != null && userFull.phone_calls_available) {
@@ -31432,6 +31436,7 @@ public class ChatActivity extends BaseFragment implements
         if (chatMode == 0) {
             getNotificationsController().setOpenedDialogId(dialog_id, getTopicId());
         }
+        supportClaimToken = SupportClaimScreens.updateChat(this, supportClaimToken, true);
         getMessagesController().setLastVisibleDialogId(dialog_id, chatMode == MODE_SCHEDULED, true);
         if (scrollToTopOnResume) {
             if (scrollToTopUnReadOnResume && scrollToMessage != null) {
@@ -31607,6 +31612,7 @@ public class ChatActivity extends BaseFragment implements
         if (chatMode == 0) {
             getNotificationsController().setOpenedDialogId(0, 0);
         }
+        supportClaimToken = SupportClaimScreens.updateChat(this, supportClaimToken, false);
         Bulletin.removeDelegate(this);
         getMessagesController().setLastVisibleDialogId(dialog_id, chatMode == MODE_SCHEDULED, false);
         if (!ignoreAttachOnPause && chatActivityEnterView != null && bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.getVisibility() != View.VISIBLE) {

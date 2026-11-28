@@ -198,6 +198,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.messenger.supportmode.SupportController;
+import org.telegram.ui.supportmode.SupportClaimScreens;
 import org.telegram.ui.supportmode.SupportSettingsActivity;
 import org.telegram.ui.Business.OpeningHoursActivity;
 import org.telegram.ui.Business.ProfileHoursCell;
@@ -485,6 +486,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private long topicId;
     public boolean saved;
     private long dialogId;
+    private int supportClaimToken;
     private boolean creatingChat;
     private boolean userBlocked;
     private boolean reportSpam;
@@ -10476,11 +10478,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         updateItemsUsername();
         needLayout(false);
+        supportClaimToken = SupportClaimScreens.updateProfile(this, supportClaimToken, true);
     }
 
     @Override
     public void onPause() {
         super.onPause();
+        supportClaimToken = SupportClaimScreens.updateProfile(this, supportClaimToken, false);
         if (undoView != null) {
             undoView.hide(true, 0);
         }

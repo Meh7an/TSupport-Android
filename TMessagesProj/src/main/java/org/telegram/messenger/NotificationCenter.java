@@ -295,6 +295,7 @@ public class NotificationCenter {
     public static final int walletTransactionsUpdate = totalEvents++;
     public static final int walletStakingUpdate = totalEvents++;
     public static final int supportSettingsDidChange = totalEvents++;
+    public static final int supportClaimsDidChange = totalEvents++;
 
     //global
     public static final int activeAccountChanged = totalEvents++;

@@ -8,6 +8,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
@@ -53,6 +54,8 @@ public class SupportController extends BaseController {
     private SupportChatOrder chatOrder;
     private SupportChatCleanup chatCleanup;
     private SupportHiddenChatSweep hiddenChatSweep;
+    private SupportClaimStore claimStore;
+    private SupportClaims claims;
     private volatile long resetStartedAt;
 
     public SupportController(int accountNum) {
@@ -244,6 +247,7 @@ public class SupportController extends BaseController {
             chats.start();
         }
         startCleanup();
+        getClaims();
     }
 
     public void storePtsTotalLimit(TLRPC.TL_jsonObject appConfig) {
@@ -371,12 +375,76 @@ public class SupportController extends BaseController {
         }
     }
 
+    public int updateOpenChat(int token, long dialogId) {
+        if (token == 0 && dialogId == 0) {
+            return 0;
+        }
+        final SupportClaims local = getClaims();
+        return local == null ? 0 : local.update(token, dialogId);
+    }
+
+    public SupportClaimText.Claim claimOf(long dialogId) {
+        final SupportClaims local = getClaims();
+        return local == null ? null : local.claim(dialogId);
+    }
+
+    public void releaseClaimOnLogout() {
+        final SupportClaims local;
+        synchronized (sync) {
+            local = claims;
+        }
+        if (local != null) {
+            local.releaseOnLogout();
+        }
+    }
+
+    public void releaseClaim(Runnable done) {
+        final SupportClaims local;
+        synchronized (sync) {
+            local = claims;
+        }
+        if (local == null) {
+            done.run();
+        } else {
+            local.release(done);
+        }
+    }
+
     private void routeReceivedDraft(
         long dialogId,
         TLRPC.DraftMessage draft,
         SupportDraftRules.Source source
     ) {
-        FileLog.d("SupportController account " + currentAccount + " draft routed from " + source);
+        final SupportClaims local = getClaims();
+        if (local != null) {
+            local.onReceivedDraft(dialogId, draft);
+        }
+    }
+
+    private SupportClaimStore getClaimStore() {
+        if (getSettings() == null) {
+            return null;
+        }
+        synchronized (sync) {
+            if (claimStore == null && settingsPreferences != null) {
+                claimStore = new SupportClaimStore(settingsPreferences, Utilities.random);
+            }
+            return claimStore;
+        }
+    }
+
+    private SupportClaims getClaims() {
+        final SupportClaimStore store = getClaimStore();
+        if (store == null) {
+            return null;
+        }
+        synchronized (sync) {
+            if (claims == null) {
+                claims = new SupportClaims(currentAccount, store);
+                FileLog.d("SupportController account " + currentAccount + " claims started");
+            }
+            return claims;
+        }
     }
 
     private SupportSendReader getSendReader() {
@@ -501,6 +569,9 @@ public class SupportController extends BaseController {
             if (folderChats != null) {
                 folderChats.stop();
             }
+            if (claims != null) {
+                claims.stop();
+            }
             decided = false;
             active = false;
             backgroundTasksStarted = false;
@@ -518,6 +589,8 @@ public class SupportController extends BaseController {
             chatOrder = null;
             chatCleanup = null;
             hiddenChatSweep = null;
+            claimStore = null;
+            claims = null;
             resetStartedAt = 0;
         }
         FileLog.d("SupportController account " + currentAccount + " reset");
