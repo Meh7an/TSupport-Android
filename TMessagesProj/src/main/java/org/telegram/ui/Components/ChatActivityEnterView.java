@@ -150,6 +150,8 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.supportmode.SupportController;
+import org.telegram.messenger.supportmode.SupportEditText;
+import org.telegram.messenger.supportmode.SupportHashtagStrip;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.camera.CameraController;
@@ -14726,6 +14728,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                 fontMetricsInt = paint.getFontMetricsInt();
 
                 ArrayList<TLRPC.MessageEntity> entities = editingMessageObject.messageOwner.entities;
+                if (SupportEditText.applies(currentAccount, editingMessageObject)) {
+                    final SupportHashtagStrip.Stripped<TLRPC.MessageEntity> stripped =
+                        SupportEditText.strip(editingText, entities);
+                    editingText = stripped.text;
+                    entities = stripped.entities;
+                }
                 textToSetWithKeyboard = applyMessageEntities(entities, editingText, fontMetricsInt);
             } else {
                 textToSetWithKeyboard = "";
