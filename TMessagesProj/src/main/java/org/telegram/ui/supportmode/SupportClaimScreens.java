@@ -64,14 +64,18 @@ public final class SupportClaimScreens {
         return line;
     }
 
-    private static long chatDialogId(ChatActivity chat) {
-        final long dialogId = chat.getDialogId();
-        final boolean plain = chat.getChatMode() == 0
+    public static boolean isPlainChat(ChatActivity chat) {
+        return chat.getDialogId() != 0
+            && chat.getChatMode() == 0
             && chat.getThreadId() == 0
             && !chat.isTopic
             && !chat.isInPreviewMode()
             && !chat.isInsideContainer;
-        return plain && DialogObject.isUserDialog(dialogId) ? dialogId : 0;
+    }
+
+    private static long chatDialogId(ChatActivity chat) {
+        final long dialogId = chat.getDialogId();
+        return isPlainChat(chat) && DialogObject.isUserDialog(dialogId) ? dialogId : 0;
     }
 
     private static long profileDialogId(ProfileActivity profile) {

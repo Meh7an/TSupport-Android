@@ -203,6 +203,7 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.camera.CameraView;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.supportmode.SupportChatReads;
+import org.telegram.ui.supportmode.SupportChatDivider;
 import org.telegram.ui.supportmode.SupportChatSwitcher;
 import org.telegram.ui.supportmode.SupportClaimScreens;
 import org.telegram.messenger.utils.FBool;
@@ -973,6 +974,7 @@ public class ChatActivity extends BaseFragment implements
     private SupportChatReads supportReads = SupportChatReads.UNRESTRICTED;
     private int supportClaimToken;
     private SupportChatSwitcher supportSwitcher;
+    private SupportChatDivider supportDivider;
     private int migrated_to;
     private boolean firstMessagesLoaded;
     private boolean clearOnLoad;
@@ -2932,6 +2934,7 @@ public class ChatActivity extends BaseFragment implements
         linksHidden = getMessagesController().isUntrustedDialog(dialog_id);
         supportReads = getAccountInstance().getSupportController().createChatReads(dialog_id, chatMode);
         supportSwitcher = SupportChatSwitcher.create(this);
+        supportDivider = SupportChatDivider.create(this);
 
         if (chatMode != MODE_SCHEDULED) {
             if (threadMessageId == 0) {
@@ -3348,6 +3351,9 @@ public class ChatActivity extends BaseFragment implements
                     getMessagesController().loadMessages(dialog_id, mergeDialogId, loadInfo, initialMessagesSize, startLoadFromMessageId, 0, true, 0, classGuid, MessagesController.LOAD_AROUND_MESSAGE, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
                 }
             } else {
+                if (supportDivider != null && supportReads.opensAtEnd()) {
+                    createUnreadMessageAfterId = supportDivider.openUnreadAfterId();
+                }
                 if (historyPreloaded) {
                     lastLoadIndex++;
                 } else {
@@ -11910,6 +11916,10 @@ public class ChatActivity extends BaseFragment implements
     public void supportReplaceWith(ChatActivity chatActivity) {
         replacingChatActivity = true;
         presentFragment(chatActivity, true, true);
+    }
+
+    public SupportChatSwitcher getSupportSwitcher() {
+        return supportSwitcher;
     }
 
     private ArrayList<TLRPC.Chat> nextChannels;
@@ -23306,6 +23316,13 @@ public class ChatActivity extends BaseFragment implements
             }
         } else if (id == NotificationCenter.updateInterfaces) {
             int updateMask = (Integer) args[0];
+            if ((updateMask & MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE) != 0 && supportDivider != null && unreadMessageObject != null && supportDivider.clears(messages)) {
+                if (scrollToMessage == unreadMessageObject) {
+                    scrollToTopUnReadOnResume = false;
+                }
+                removeMessageObject(unreadMessageObject);
+                unreadMessageObject = null;
+            }
             if ((updateMask & MessagesController.UPDATE_MASK_NAME) != 0 || (updateMask & MessagesController.UPDATE_MASK_CHAT_NAME) != 0 || (updateMask & MessagesController.UPDATE_MASK_EMOJI_STATUS) != 0) {
                 if (currentChat != null) {
                     TLRPC.Chat chat = getMessagesController().getChat(currentChat.id);
@@ -27099,6 +27116,9 @@ public class ChatActivity extends BaseFragment implements
             MessageObject lastActionSetChatThemeMessageObject = null;
             boolean addedAdUnder = false;
             boolean hasSentMessages = false;
+            if (supportDivider != null) {
+                supportDivider.prepare(messages);
+            }
             for (int a = 0; a < arr.size(); a++) {
                 MessageObject obj = arr.get(a);
                 if (obj.getId() < 0) {
@@ -27380,8 +27400,9 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 if (!isQuickRepliesOrWelcomeMessagesMode() && !(obj.messageOwner.action instanceof TLRPC.TL_messageActionGeoProximityReached) && (!obj.isOut() || obj.messageOwner.from_scheduled) && chatMode != MODE_SAVED) {
-                    if (paused && placeToPaste == 0) {
-                        if (!scrollToTopUnReadOnResume && unreadMessageObject != null) {
+                    final boolean supportDivides = supportDivider != null && supportDivider.applies();
+                    if (supportDivides ? supportDivider.takes(obj) && placeToPaste == 0 : paused && placeToPaste == 0) {
+                        if ((supportDivides || !scrollToTopUnReadOnResume) && unreadMessageObject != null) {
                             removeMessageObject(unreadMessageObject);
                             unreadMessageObject = null;
                         }
@@ -27398,9 +27419,11 @@ public class ChatActivity extends BaseFragment implements
                                 chatAdapter.notifyItemInserted(chatAdapter.messagesStartRow + 0);
                             }
                             unreadMessageObject = dateObj;
-                            scrollToMessage = unreadMessageObject;
-                            scrollToMessagePosition = -10000;
-                            scrollToTopUnReadOnResume = true;
+                            if (paused) {
+                                scrollToMessage = unreadMessageObject;
+                                scrollToMessagePosition = -10000;
+                                scrollToTopUnReadOnResume = true;
+                            }
                         }
                     }
                 }

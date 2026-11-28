@@ -16,6 +16,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.supportmode.SupportChatWalk;
 import org.telegram.messenger.supportmode.SupportController;
+import org.telegram.messenger.supportmode.SupportDoneRules;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ChatActivity;
@@ -106,14 +107,35 @@ public final class SupportChatSwitcher implements NotificationCenter.Notificatio
         return support().switchTarget(chat.getDialogId(), chat.getDialogFilterId());
     }
 
+    public static boolean offersSendWithoutSwitching(ChatActivity chat, boolean hasMediaPreview) {
+        if (chat == null) {
+            return false;
+        }
+        final SupportController support = SupportController.getInstance(chat.getCurrentAccount());
+        if (!support.isActive()) {
+            return false;
+        }
+        final boolean switches = support.switchesAfterSend()
+            && SupportClaimScreens.isPlainChat(chat);
+        return SupportDoneRules.offersSendWithoutSwitching(switches, hasMediaPreview);
+    }
+
+    public SupportDoneRules.Result done() {
+        final long dialogId = chat.getDialogId();
+        final boolean switches = applies();
+        final long target = switches ? currentTarget() : SupportChatWalk.NO_TARGET;
+        support().readOnSend(dialogId);
+        final SupportDoneRules.Result result =
+            SupportDoneRules.result(switches, target != SupportChatWalk.NO_TARGET);
+        FileLog.d("SupportChatSwitcher account " + account + " done: " + result);
+        if (result == SupportDoneRules.Result.SWITCH && !switchTo(target)) {
+            return SupportDoneRules.Result.STAY;
+        }
+        return result;
+    }
+
     private boolean applies() {
-        return support().switchesAfterSend()
-            && chat.getDialogId() != 0
-            && chat.getChatMode() == 0
-            && chat.getThreadId() == 0
-            && !chat.isTopic
-            && !chat.isInPreviewMode()
-            && !chat.isInsideContainer;
+        return support().switchesAfterSend() && SupportClaimScreens.isPlainChat(chat);
     }
 
     private boolean isTopFragment() {
@@ -124,13 +146,13 @@ public final class SupportChatSwitcher implements NotificationCenter.Notificatio
             && chat.getParentActivity() != null;
     }
 
-    private void switchTo(long target) {
+    private boolean switchTo(long target) {
         if (!applies() || !isTopFragment()) {
-            return;
+            return false;
         }
         final ChatActivity next = createChat(target);
         if (next == null) {
-            return;
+            return false;
         }
         final ViewGroup layoutView = chat.getParentLayout().getView();
         final Bitmap snapshot = snapshot(layoutView);
@@ -146,9 +168,11 @@ public final class SupportChatSwitcher implements NotificationCenter.Notificatio
             VISITED_LIMIT
         );
         chat.supportReplaceWith(next);
+        support().guardDone(target);
         if (snapshot != null) {
             fadeOut(layoutView, snapshot);
         }
+        return true;
     }
 
     private ChatActivity createChat(long target) {

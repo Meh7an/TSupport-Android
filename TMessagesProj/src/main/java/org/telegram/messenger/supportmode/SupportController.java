@@ -57,6 +57,8 @@ public class SupportController extends BaseController {
     private SupportClaimStore claimStore;
     private SupportClaims claims;
     private volatile long resetStartedAt;
+    private long doneGuardDialogId;
+    private long doneGuardUntil;
 
     public SupportController(int accountNum) {
         super(accountNum);
@@ -139,6 +141,11 @@ public class SupportController extends BaseController {
     public boolean ignoresUnreadMark(long dialogId, long taskId) {
         final SupportDeletedUsers local = getDeletedUsers();
         return local != null && local.ignoresUnreadMark(dialogId, taskId);
+    }
+
+    public boolean keepsNoReadState(long dialogId) {
+        final SupportDeletedUsers local = getDeletedUsers();
+        return local != null && local.keepsNoReadState(dialogId);
     }
 
     public void keepStoredReactions(ArrayList<TLRPC.Message> messages) {
@@ -413,6 +420,16 @@ public class SupportController extends BaseController {
     public boolean switchesAfterSend() {
         final SupportSettings local = getSettings();
         return local != null && local.getSwitchBehavior() != SupportSettings.SwitchBehavior.NONE;
+    }
+
+    public void guardDone(long dialogId) {
+        doneGuardDialogId = dialogId;
+        doneGuardUntil = SystemClock.elapsedRealtime() + SupportDoneRules.SWITCH_GUARD_MS;
+    }
+
+    public boolean ignoresDone(long dialogId) {
+        return dialogId == doneGuardDialogId
+            && SupportDoneRules.isGuarded(SystemClock.elapsedRealtime(), doneGuardUntil);
     }
 
     public long switchTarget(long dialogId, int filterId) {

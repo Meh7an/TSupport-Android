@@ -12203,4 +12203,7 @@
     <string name="SupportSwitchingJustSend">Just send the reply</string>
     <string name="SupportSwitchingNext">Send and switch to next</string>
     <string name="SupportSwitchingPrevious">Send and switch to previous</string>
+    <string name="SupportSwitchingSendWithoutSwitching">Send without switching</string>
+    <string name="SupportSwitchingNoUnreadChats">No more unread chats</string>
+    <string name="SupportDoneNextAccessibility">Done, next chat</string>
 </resources>

@@ -216,6 +216,8 @@ import org.telegram.ui.iv.BlockRow;
 import org.telegram.ui.iv.RichEditor;
 import org.telegram.ui.iv.RichHtml;
 import org.telegram.ui.iv.RichMessageConvert;
+import org.telegram.ui.supportmode.SupportChatSwitcher;
+import org.telegram.ui.supportmode.SupportDoneButton;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -4390,6 +4392,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     AndroidUtilities.cancelRunOnUIThread(dictSendLongPress);
                 }
                 createRecordCircle();
+                if (supportDone != null && supportDone.onTouch(motionEvent)) {
+                    return true;
+                }
                 if (motionEvent.getAction() == MotionEvent.ACTION_DOWN) {
                     if (recordCircle.isSendButtonVisible()) {
                         if (dictHoldMode && !isInVideoMode()) { // [DICT-VOICE] the locked circle sends the text, not the voice
@@ -4454,28 +4459,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                         return true;
                     }
 
-                    dictRefreshHoldMode(); // [DICT-HOLD] the press decides with today's config / Premium, not the chat-open one
-                    TLRPC.Chat chat = parentFragment == null ? null : parentFragment.getCurrentChat();
-                    TLRPC.UserFull userFull = parentFragment == null ? userInfo : parentFragment.getCurrentUserInfo();
-                    if (!dictHoldMode && (chat != null && !(ChatObject.canSendVoice(chat) || (ChatObject.canSendRoundVideo(chat) && hasRecordVideo)) || userFull != null && userFull.voice_messages_forbidden)) {
-                        delegate.needShowMediaBanHint();
+                    if (showsMediaBanHint()) {
                         return true;
                     }
 
-                    // [DICTATION] origin of the 45° aim vector; a new recording closes a finished dictation's island
-                    dictDownX = motionEvent.getX();
-                    dictDownY = motionEvent.getY();
-                    dictExit = false;
-                    dictGestureCommitted = false;
-                    if (controlsView != null) {
-                        controlsView.dictCommitFlash = false;
-                        controlsView.dictCommitT.set(0f, true);
-                    }
-                    dictAiming = dictHover = false;
-                    dictAim = 0;
-                    if (dictation != null && dictation.isActive()) {
-                        dictation.finishAll();
-                    }
+                    startRecordPress(motionEvent.getX(), motionEvent.getY());
                     if (hasRecordVideo) {
                         calledRecordRunnable = false;
                         recordAudioVideoRunnableStarted = true;
@@ -4891,6 +4879,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         padding = dp(10f);
         audioVideoSendButton.setPadding(padding, padding, padding, padding);
         audioVideoButtonContainer.addView(audioVideoSendButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT));
+        supportDone = SupportDoneButton.create(this, parentFragment, audioVideoButtonContainer, audioVideoSendButton, resourcesProvider, this::startSupportHold);
 
         cancelBotButton = new ImageView(context);
         cancelBotButton.setVisibility(INVISIBLE);
@@ -7307,6 +7296,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
 
     private boolean supportSwitchRequested;
+    private SupportDoneButton supportDone;
+    private ActionBarMenuSubItem supportSendWithoutSwitchingButton;
     private boolean dismissSendPreviewSent;
     private final Runnable dismissSendPreview = () -> {
         if (messageSendPreview != null) {
@@ -7359,6 +7350,18 @@ public class ChatActivityEnterView extends FrameLayout implements
 
                 boolean scheduleButtonValue = parentFragment != null && parentFragment.canScheduleMessage();
                 boolean sendWithoutSoundButtonValue = !(self || slowModeTimer > 0 && !isInScheduleMode());
+                if (SupportChatSwitcher.offersSendWithoutSwitching(parentFragment, false)) {
+                    supportSendWithoutSwitchingButton = new ActionBarMenuSubItem(getContext(), true, false, resourcesProvider);
+                    supportSendWithoutSwitchingButton.setTextAndIcon(getString(R.string.SupportSwitchingSendWithoutSwitching), R.drawable.msg_message);
+                    supportSendWithoutSwitchingButton.setMinimumWidth(dp(196));
+                    supportSendWithoutSwitchingButton.setOnClickListener(v -> {
+                        if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
+                            sendPopupWindow.dismiss();
+                        }
+                        sendMessage();
+                    });
+                    sendPopupLayout.addView(supportSendWithoutSwitchingButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, DEFAULT_HEIGHT));
+                }
                 if (scheduleButtonValue) {
                     actionScheduleButton = new ActionBarMenuSubItem(getContext(), true, !sendWithoutSoundButtonValue, resourcesProvider);
                     if (self) {
@@ -7427,6 +7430,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             if (actionScheduleButton != null) {
                 actionScheduleButton.setVisibility(voiceOnce ? View.GONE : View.VISIBLE);
+            }
+            if (supportSendWithoutSwitchingButton != null) {
+                supportSendWithoutSwitchingButton.setVisibility(SupportChatSwitcher.offersSendWithoutSwitching(parentFragment, false) ? View.VISIBLE : View.GONE);
             }
 
             if (sendWhenOnlineButton != null) {
@@ -7652,8 +7658,24 @@ public class ChatActivityEnterView extends FrameLayout implements
         final boolean self = parentFragment != null && UserObject.isUserSelf(parentFragment.getCurrentUser());
         boolean scheduleButtonValue = parentFragment != null && parentFragment.canScheduleMessage();
         boolean sendWithoutSoundButtonValue = !(self || slowModeTimer > 0 && !isInScheduleMode());
-        options.addGapIf(aiItem && (scheduleButtonValue || sendWithoutSoundButtonValue
+        final boolean supportSendWithoutSwitching = SupportChatSwitcher.offersSendWithoutSwitching(parentFragment, hasAudioToSend());
+        options.addGapIf(aiItem && (supportSendWithoutSwitching || scheduleButtonValue || sendWithoutSoundButtonValue
             || parentFragment != null && delegate != null && ChatObject.isMonoForum(parentFragment.getCurrentChat())));
+        if (supportSendWithoutSwitching) {
+            options.add(R.drawable.msg_message, getString(R.string.SupportSwitchingSendWithoutSwitching), () -> {
+                sentFromPreview = System.currentTimeMillis();
+                final boolean shownDialog = sendMessage();
+                if (!containsSendMessage && messageSendPreview != null) {
+                    messageSendPreview.dismiss(!shownDialog);
+                    messageSendPreview = null;
+                } else {
+                    dismissSendPreviewSent = !shownDialog;
+                    AndroidUtilities.cancelRunOnUIThread(dismissSendPreview);
+                    AndroidUtilities.runOnUIThread(dismissSendPreview, 500);
+                }
+            });
+        }
+
         if (scheduleButtonValue) {
             options.add(R.drawable.msg_calendar2, getString(self ? R.string.SetReminder : R.string.ScheduleMessage), () -> {
                 AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), new AlertsCreator.ScheduleDatePickerDelegate() {
@@ -8922,6 +8944,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         dictPinRecordPanel(); // [DICT-HOLD] dictation ⇄ round video
         if (recordDot != null) recordDot.setDictBin(dictHold());
         audioVideoSendButton.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED);
+        if (supportDone != null) {
+            supportDone.onRecordButtonChanged();
+        }
     }
 
     private org.telegram.ui.Gifts.GiftMarketMorphMenu voiceLangMenu;
@@ -11740,6 +11765,41 @@ public class ChatActivityEnterView extends FrameLayout implements
         isRecordingStateChanged();
     }
 
+    private boolean showsMediaBanHint() {
+        dictRefreshHoldMode(); // [DICT-HOLD] the press decides with today's config / Premium, not the chat-open one
+        TLRPC.Chat chat = parentFragment == null ? null : parentFragment.getCurrentChat();
+        TLRPC.UserFull userFull = parentFragment == null ? userInfo : parentFragment.getCurrentUserInfo();
+        if (!dictHoldMode && (chat != null && !(ChatObject.canSendVoice(chat) || (ChatObject.canSendRoundVideo(chat) && hasRecordVideo)) || userFull != null && userFull.voice_messages_forbidden)) {
+            delegate.needShowMediaBanHint();
+            return true;
+        }
+        return false;
+    }
+
+    private void startRecordPress(float x, float y) {
+        // [DICTATION] origin of the 45° aim vector; a new recording closes a finished dictation's island
+        dictDownX = x;
+        dictDownY = y;
+        dictExit = false;
+        dictGestureCommitted = false;
+        if (controlsView != null) {
+            controlsView.dictCommitFlash = false;
+            controlsView.dictCommitT.set(0f, true);
+        }
+        dictAiming = dictHover = false;
+        dictAim = 0;
+        if (dictation != null && dictation.isActive()) {
+            dictation.finishAll();
+        }
+    }
+
+    private void startSupportHold() {
+        if (!showsMediaBanHint()) {
+            startRecordPress(audioVideoButtonContainer.getWidth() / 2f, audioVideoButtonContainer.getHeight() / 2f);
+            recordAudioVideoRunnable.run();
+        }
+    }
+
     private void sendMessageAndSwitch() {
         supportSwitchRequested = true;
         try {
@@ -12454,6 +12514,9 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void checkSendButton(boolean animated) {
+        if (supportDone != null) {
+            supportDone.update(animated && !isPaused);
+        }
         if (editingMessageObject != null || recordingAudioVideo) {
             return;
         }

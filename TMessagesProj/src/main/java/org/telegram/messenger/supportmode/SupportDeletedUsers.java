@@ -61,6 +61,10 @@ final class SupportDeletedUsers extends BaseController {
         return false;
     }
 
+    boolean keepsNoReadState(long dialogId) {
+        return isDeletedUserDialog(dialogId, null);
+    }
+
     boolean ignoresUnreadMark(long dialogId, long taskId) {
         if (!isDeletedUserDialog(dialogId, null)) {
             return false;
