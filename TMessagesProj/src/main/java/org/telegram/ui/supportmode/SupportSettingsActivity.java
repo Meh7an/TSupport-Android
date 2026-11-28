@@ -4,22 +4,31 @@ import static org.telegram.messenger.LocaleController.formatPluralString;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.app.Activity;
+import android.content.ClipData;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.view.View;
 
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.supportmode.SupportChatPeriod;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.supportmode.SupportSettings;
+import org.telegram.messenger.supportmode.SupportTemplateFiles;
+import org.telegram.messenger.supportmode.SupportTemplatesManager;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.Cells.TextDetailCell;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class SupportSettingsActivity extends UniversalFragment
     implements NotificationCenter.NotificationCenterDelegate {
@@ -31,8 +40,14 @@ public class SupportSettingsActivity extends UniversalFragment
     public static final int ID_SWITCHING = 6;
     public static final int ID_HIDE_KEYBOARD = 7;
     public static final int ID_SWIPE_NEXT = 8;
+    public static final int ID_TEMPLATES_AUTOCOMPLETE = 9;
+    public static final int ID_TEMPLATES_IMPORT = 10;
+    public static final int ID_TEMPLATES_RELOAD = 11;
     private static final int ID_PERIOD_FIRST = 100;
     private static final int ID_SWITCH_FIRST = 200;
+    private static final int ID_TEMPLATE_FILE_FIRST = 1000;
+    private static final int REQUEST_IMPORT_TEMPLATES = 4250;
+    private static final String TEMPLATE_MIME_TYPE = "text/plain";
     private static final SupportSettings.SwitchBehavior[] SWITCH_BEHAVIORS = {
         SupportSettings.SwitchBehavior.NONE,
         SupportSettings.SwitchBehavior.NEXT,
@@ -40,6 +55,7 @@ public class SupportSettingsActivity extends UniversalFragment
     };
 
     private int highlightItemId;
+    private final List<String> templateFileNames = new ArrayList<>();
 
     public SupportSettingsActivity highlight(int itemId) {
         highlightItemId = itemId;
@@ -54,18 +70,22 @@ public class SupportSettingsActivity extends UniversalFragment
     @Override
     public boolean onFragmentCreate() {
         getNotificationCenter().addObserver(this, NotificationCenter.dialogsNeedReload);
+        getNotificationCenter().addObserver(this, NotificationCenter.supportTemplatesDidChange);
         return super.onFragmentCreate();
     }
 
     @Override
     public void onFragmentDestroy() {
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsNeedReload);
+        getNotificationCenter().removeObserver(this, NotificationCenter.supportTemplatesDidChange);
         super.onFragmentDestroy();
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.dialogsNeedReload && listView != null) {
+        final boolean reloads = id == NotificationCenter.dialogsNeedReload
+            || id == NotificationCenter.supportTemplatesDidChange;
+        if (reloads && listView != null) {
             listView.adapter.update(true);
         }
     }
@@ -147,6 +167,38 @@ public class SupportSettingsActivity extends UniversalFragment
             items.add(UItem.asButton(ID_LOAD_MORE, getString(R.string.SupportChatLoadingLoadMore)).accent());
             items.add(UItem.asShadow(formatString(R.string.SupportChatLoadingLoadedBackTo, date)));
         }
+        fillTemplateItems(items, settings);
+    }
+
+    private void fillTemplateItems(ArrayList<UItem> items, SupportSettings settings) {
+        templateFileNames.clear();
+        final SupportTemplateFiles templates = getSupport().getTemplateFiles();
+        if (templates == null) {
+            return;
+        }
+        final SupportTemplatesManager.State state = templates.state();
+        items.add(UItem.asHeader(getString(R.string.SupportTemplatesHeader)));
+        items.add(UItem.asCheck(
+            ID_TEMPLATES_AUTOCOMPLETE, getString(R.string.SupportTemplatesAutocomplete)
+        ).setChecked(settings.isTemplatesAutocomplete()));
+        items.add(UItem.asButton(
+            ID_TEMPLATES_IMPORT, getString(R.string.SupportTemplatesImport)
+        ).accent());
+        final int reloadTitle = state.isReloading
+            ? R.string.SupportTemplatesReloading
+            : R.string.SupportTemplatesReload;
+        items.add(UItem.asButton(ID_TEMPLATES_RELOAD, getString(reloadTitle))
+            .accent()
+            .setEnabled(!state.isReloading));
+        for (SupportTemplatesManager.FileInfo file : state.files) {
+            items.add(TextDetailCell.Factory.of(
+                ID_TEMPLATE_FILE_FIRST + templateFileNames.size(),
+                file.name,
+                SupportTemplatesTexts.fileInfo(file)
+            ));
+            templateFileNames.add(file.name);
+        }
+        items.add(UItem.asShadow(SupportTemplatesTexts.footer(state.errors)));
     }
 
     private static String switchTitle(SupportSettings.SwitchBehavior behavior) {
@@ -193,6 +245,13 @@ public class SupportSettingsActivity extends UniversalFragment
         } else if (item.id == ID_FIX_CHATS_ORDER) {
             getSupport().setFixChatsOrder(!settings.isFixChatsOrder());
             listView.adapter.update(true);
+        } else if (item.id == ID_TEMPLATES_AUTOCOMPLETE) {
+            settings.setTemplatesAutocomplete(!settings.isTemplatesAutocomplete());
+            listView.adapter.update(true);
+        } else if (item.id == ID_TEMPLATES_IMPORT) {
+            pickTemplateFiles();
+        } else if (item.id == ID_TEMPLATES_RELOAD) {
+            reloadTemplates();
         } else if (item.id == ID_LOAD_MORE) {
             final SupportChatPeriod.State state = getSupport().storedChatsState();
             if (state.isHeld()) {
@@ -249,8 +308,80 @@ public class SupportSettingsActivity extends UniversalFragment
         listView.adapter.update(true);
     }
 
+    private void pickTemplateFiles() {
+        try {
+            final Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            intent.setType(TEMPLATE_MIME_TYPE);
+            startActivityForResult(intent, REQUEST_IMPORT_TEMPLATES);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode != REQUEST_IMPORT_TEMPLATES || resultCode != Activity.RESULT_OK) {
+            return;
+        }
+        if (data == null) {
+            return;
+        }
+        final List<Uri> uris = new ArrayList<>();
+        final ClipData clipData = data.getClipData();
+        if (clipData != null) {
+            for (int i = 0; i < clipData.getItemCount(); i++) {
+                final Uri uri = clipData.getItemAt(i).getUri();
+                if (uri != null) {
+                    uris.add(uri);
+                }
+            }
+        } else if (data.getData() != null) {
+            uris.add(data.getData());
+        }
+        final SupportTemplateFiles templates = getSupport().getTemplateFiles();
+        if (uris.isEmpty() || templates == null) {
+            return;
+        }
+        templates.importFiles(uris, result -> SupportTemplatesTexts.showResult(
+            this, result, getString(R.string.SupportTemplatesImported)
+        ));
+    }
+
+    private void reloadTemplates() {
+        final SupportTemplateFiles templates = getSupport().getTemplateFiles();
+        if (templates == null || templates.state().isReloading) {
+            return;
+        }
+        templates.reload(result -> SupportTemplatesTexts.showResult(
+            this, result, getString(R.string.SupportTemplatesReloaded)
+        ));
+    }
+
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
-        return false;
+        final int index = item.id - ID_TEMPLATE_FILE_FIRST;
+        if (index < 0 || index >= templateFileNames.size()) {
+            return false;
+        }
+        final String name = templateFileNames.get(index);
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getContext())
+            .setMessage(formatString(R.string.SupportTemplatesRemoveFileText, name))
+            .setPositiveButton(
+                getString(R.string.SupportTemplatesRemoveFileAction),
+                (dialog, which) -> removeTemplateFile(name)
+            )
+            .setNegativeButton(getString(R.string.Cancel), null);
+        builder.makeRed(AlertDialog.BUTTON_POSITIVE);
+        builder.show();
+        return true;
+    }
+
+    private void removeTemplateFile(String name) {
+        final SupportTemplateFiles templates = getSupport().getTemplateFiles();
+        if (templates != null) {
+            templates.removeFile(name);
+        }
     }
 }

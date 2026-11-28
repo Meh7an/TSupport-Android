@@ -11,6 +11,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 
+import java.io.File;
 import java.util.ArrayList;
 
 public class SupportController extends BaseController {
@@ -33,8 +34,16 @@ public class SupportController extends BaseController {
 
     public static void cleanup(int accountNum) {
         final SupportController local = instances[accountNum];
-        if (local != null) {
-            local.reset();
+        final SupportTemplateFiles templates = local != null ? local.reset() : null;
+        if (templates != null) {
+            templates.close(true);
+        } else {
+            final File folder = SupportTemplateFiles.folder(accountNum);
+            if (folder.exists()) {
+                Utilities.globalQueue.postRunnable(
+                    () -> SupportTemplatesManager.deleteFolder(folder)
+                );
+            }
         }
         SupportSettingsPreferences.delete(accountNum);
     }
@@ -56,6 +65,7 @@ public class SupportController extends BaseController {
     private SupportHiddenChatSweep hiddenChatSweep;
     private SupportClaimStore claimStore;
     private SupportClaims claims;
+    private SupportTemplateFiles templateFiles;
     private volatile long resetStartedAt;
     private long doneGuardDialogId;
     private long doneGuardUntil;
@@ -256,6 +266,22 @@ public class SupportController extends BaseController {
         }
         startCleanup();
         getClaims();
+        final SupportTemplateFiles templates = getTemplateFiles();
+        if (templates != null) {
+            templates.reload(null);
+        }
+    }
+
+    public SupportTemplateFiles getTemplateFiles() {
+        if (!isActive()) {
+            return null;
+        }
+        synchronized (sync) {
+            if (templateFiles == null) {
+                templateFiles = new SupportTemplateFiles(currentAccount);
+            }
+            return templateFiles;
+        }
     }
 
     public void storePtsTotalLimit(TLRPC.TL_jsonObject appConfig) {
@@ -645,9 +671,12 @@ public class SupportController extends BaseController {
         }
     }
 
-    private void reset() {
+    private SupportTemplateFiles reset() {
         stopCleanup();
+        final SupportTemplateFiles templates;
         synchronized (sync) {
+            templates = templateFiles;
+            templateFiles = null;
             if (folderChats != null) {
                 folderChats.stop();
             }
@@ -677,5 +706,6 @@ public class SupportController extends BaseController {
         }
         focusSkip.clear();
         FileLog.d("SupportController account " + currentAccount + " reset");
+        return templates;
     }
 }

@@ -24,6 +24,25 @@ public final class SupportTemplatesFile {
         return url.isEmpty() && questions.isEmpty();
     }
 
+    @Override
+    public boolean equals(Object other) {
+        if (!(other instanceof SupportTemplatesFile)) {
+            return false;
+        }
+        final SupportTemplatesFile file = (SupportTemplatesFile) other;
+        return url.equals(file.url) && questions.equals(file.questions);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * url.hashCode() + questions.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "SupportTemplatesFile(" + url + ", " + questions.values() + ")";
+    }
+
     public static boolean isFileName(String name) {
         final String lowercased = SupportTemplatesText.lowercased(name);
         return lowercased.startsWith(NAME_PREFIX) && lowercased.endsWith(NAME_SUFFIX);

@@ -1,0 +1,116 @@
+package org.telegram.messenger.supportmode;
+
+import android.content.ContentResolver;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.BaseController;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.NotificationCenter;
+
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executors;
+
+public final class SupportTemplateFiles extends BaseController {
+
+    private static final String FOLDER_NAME = "TEMPLATES";
+    private static final String ACCOUNT_FOLDER_PREFIX = "account";
+
+    private final SupportTemplatesManager manager;
+
+    SupportTemplateFiles(int accountNum) {
+        super(accountNum);
+        final SupportTemplatesNotice notice = new SupportTemplatesNotice(accountNum);
+        manager = new SupportTemplatesManager(
+            folder(accountNum),
+            new SupportTemplatesHttpFetch(),
+            notice::post,
+            text -> FileLog.d("SupportTemplates account " + accountNum + " " + text),
+            Executors.newSingleThreadExecutor(),
+            AndroidUtilities::runOnUIThread
+        );
+        manager.addStateListener(state -> getNotificationCenter().postNotificationName(
+            NotificationCenter.supportTemplatesDidChange
+        ));
+    }
+
+    static File folder(int accountNum) {
+        File base = ApplicationLoader.getFilesDirFixed();
+        if (accountNum != 0) {
+            base = new File(base, ACCOUNT_FOLDER_PREFIX + accountNum + "/");
+        }
+        return new File(base, FOLDER_NAME);
+    }
+
+    public SupportTemplates templates() {
+        return manager.templates();
+    }
+
+    public SupportTemplatesManager.State state() {
+        return manager.state();
+    }
+
+    public void reload(SupportTemplatesManager.ResultCallback completion) {
+        manager.reload(completion);
+    }
+
+    public void importFiles(List<Uri> uris, SupportTemplatesManager.ResultCallback completion) {
+        final ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
+        final List<SupportTemplatesManager.Source> sources = new ArrayList<>();
+        for (Uri uri : uris) {
+            sources.add(new PickedFile(resolver, uri));
+        }
+        manager.importFiles(sources, completion);
+    }
+
+    public void removeFile(String name) {
+        manager.removeFile(name);
+    }
+
+    void close(boolean deleteFiles) {
+        manager.close(deleteFiles);
+    }
+
+    private static final class PickedFile implements SupportTemplatesManager.Source {
+        private final ContentResolver resolver;
+        private final Uri uri;
+
+        PickedFile(ContentResolver resolver, Uri uri) {
+            this.resolver = resolver;
+            this.uri = uri;
+        }
+
+        @Override
+        public String name() {
+            try (Cursor cursor = resolver.query(
+                uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null
+            )) {
+                if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) {
+                    return cursor.getString(0);
+                }
+            } catch (RuntimeException e) {
+                FileLog.e(e);
+            }
+            final String segment = uri.getLastPathSegment();
+            return segment != null ? segment : "";
+        }
+
+        @Override
+        public byte[] read() throws IOException {
+            try (InputStream input = resolver.openInputStream(uri)) {
+                if (input == null) {
+                    throw new FileNotFoundException(uri.toString());
+                }
+                return SupportTemplatesLoad.readCapped(input);
+            }
+        }
+    }
+}

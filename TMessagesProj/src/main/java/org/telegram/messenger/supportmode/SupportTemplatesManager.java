@@ -1,0 +1,488 @@
+package org.telegram.messenger.supportmode;
+
+import org.telegram.messenger.supportmode.SupportTemplatesError.Kind;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.concurrent.Executor;
+
+public final class SupportTemplatesManager {
+
+    public interface Notify {
+        void updated(String name, SupportTemplatesDelta delta);
+    }
+
+    public interface Log {
+        void log(String text);
+    }
+
+    public interface StateListener {
+        void changed(State state);
+    }
+
+    public interface ResultCallback {
+        void done(ReloadResult result);
+    }
+
+    public interface Source {
+        String name();
+
+        byte[] read() throws IOException;
+    }
+
+    public static final class FileInfo {
+        public final String name;
+        public final int templateCount;
+        public final boolean hasUrl;
+
+        public FileInfo(String name, int templateCount, boolean hasUrl) {
+            this.name = name;
+            this.templateCount = templateCount;
+            this.hasUrl = hasUrl;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof FileInfo)) {
+                return false;
+            }
+            final FileInfo info = (FileInfo) other;
+            return name.equals(info.name) && templateCount == info.templateCount
+                && hasUrl == info.hasUrl;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(name, templateCount, hasUrl);
+        }
+
+        @Override
+        public String toString() {
+            return "FileInfo(" + name + ", " + templateCount + ", " + hasUrl + ")";
+        }
+    }
+
+    public static final class State {
+        public final List<FileInfo> files;
+        public final boolean isReloading;
+        public final List<SupportTemplatesError> errors;
+
+        State(List<FileInfo> files, boolean isReloading, List<SupportTemplatesError> errors) {
+            this.files = Collections.unmodifiableList(new ArrayList<>(files));
+            this.isReloading = isReloading;
+            this.errors = Collections.unmodifiableList(new ArrayList<>(errors));
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof State)) {
+                return false;
+            }
+            final State state = (State) other;
+            return files.equals(state.files) && isReloading == state.isReloading
+                && errors.equals(state.errors);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(files, isReloading, errors);
+        }
+    }
+
+    public static final class ReloadResult {
+        public final List<SupportTemplatesError> errors;
+        public final List<String> updatedFiles;
+
+        ReloadResult(List<SupportTemplatesError> errors, List<String> updatedFiles) {
+            this.errors = Collections.unmodifiableList(new ArrayList<>(errors));
+            this.updatedFiles = Collections.unmodifiableList(new ArrayList<>(updatedFiles));
+        }
+    }
+
+    private static final String OLD_SUFFIX = ".old";
+    private static final String TEMPORARY_SUFFIX = ".tmp";
+    private static final int COPY_BUFFER_SIZE = 64 * 1024;
+
+    private final File folder;
+    private final SupportTemplatesFetch fetch;
+    private final Notify notify;
+    private final Log log;
+    private final Executor queue;
+    private final Executor main;
+
+    private final Object lock = new Object();
+    private SupportTemplates currentTemplates = new SupportTemplates(Collections.emptyMap());
+    private State currentState = new State(
+        Collections.emptyList(), false, Collections.emptyList()
+    );
+    private final List<StateListener> listeners = new ArrayList<>();
+
+    private Map<String, SupportTemplatesFile> files = new TreeMap<>();
+    private final List<SupportTemplatesError> errors = new ArrayList<>();
+    private final List<String> updatedFiles = new ArrayList<>();
+    private boolean isRunning;
+    private boolean reloadAfterRun;
+    private boolean closed;
+    private final List<Runnable> operationsAfterRun = new ArrayList<>();
+    private final List<ResultCallback> completions = new ArrayList<>();
+
+    public SupportTemplatesManager(
+        File folder,
+        SupportTemplatesFetch fetch,
+        Notify notify,
+        Log log,
+        Executor queue,
+        Executor main
+    ) {
+        this.folder = folder;
+        this.fetch = fetch;
+        this.notify = notify;
+        this.log = log;
+        this.queue = queue;
+        this.main = main;
+    }
+
+    public SupportTemplates templates() {
+        synchronized (lock) {
+            return currentTemplates;
+        }
+    }
+
+    public State state() {
+        synchronized (lock) {
+            return currentState;
+        }
+    }
+
+    public void addStateListener(StateListener listener) {
+        synchronized (lock) {
+            listeners.add(listener);
+        }
+    }
+
+    public void removeStateListener(StateListener listener) {
+        synchronized (lock) {
+            listeners.remove(listener);
+        }
+    }
+
+    public void reload(ResultCallback completion) {
+        queue.execute(() -> {
+            if (closed) {
+                return;
+            }
+            if (completion != null) {
+                completions.add(completion);
+            }
+            if (isRunning) {
+                reloadAfterRun = true;
+            } else {
+                startRun();
+            }
+        });
+    }
+
+    public void importFiles(List<Source> sources, ResultCallback completion) {
+        whenIdle(() -> {
+            final List<SupportTemplatesError> importErrors = new ArrayList<>();
+            int imported = 0;
+            for (Source source : sources) {
+                final SupportTemplatesError error = importFile(source);
+                if (error == null) {
+                    imported++;
+                } else {
+                    importErrors.add(error);
+                }
+            }
+            log.log("imported " + imported + " of " + sources.size() + " files");
+            if (imported == 0) {
+                final ReloadResult result = new ReloadResult(importErrors, Collections.emptyList());
+                main.execute(() -> completion.done(result));
+                return;
+            }
+            completions.add(result -> {
+                final List<SupportTemplatesError> all = new ArrayList<>(importErrors);
+                all.addAll(result.errors);
+                completion.done(new ReloadResult(all, result.updatedFiles));
+            });
+            reloadAfterRun = true;
+        });
+    }
+
+    public void removeFile(String name) {
+        whenIdle(() -> {
+            final File file = new File(folder, name);
+            file.delete();
+            new File(folder, name + OLD_SUFFIX).delete();
+            files.remove(name);
+            publish();
+        });
+    }
+
+    public void close(boolean deleteFiles) {
+        queue.execute(() -> {
+            closed = true;
+            operationsAfterRun.clear();
+            completions.clear();
+            if (deleteFiles) {
+                deleteFolder(folder);
+            }
+        });
+    }
+
+    public static void deleteFolder(File folder) {
+        final File[] children = folder.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                if (child.isDirectory()) {
+                    deleteFolder(child);
+                } else {
+                    child.delete();
+                }
+            }
+        }
+        folder.delete();
+    }
+
+    private void whenIdle(Runnable operation) {
+        queue.execute(() -> {
+            if (closed) {
+                return;
+            }
+            if (isRunning) {
+                operationsAfterRun.add(operation);
+            } else {
+                operation.run();
+                if (reloadAfterRun) {
+                    startRun();
+                }
+            }
+        });
+    }
+
+    private SupportTemplatesError importFile(Source source) {
+        final String name = source.name();
+        if (!SupportTemplatesFile.isFileName(name)) {
+            return SupportTemplatesError.file(SupportTemplatesError.Kind.WRONG_NAME, name);
+        }
+        final byte[] data;
+        try {
+            data = source.read();
+        } catch (IOException | RuntimeException e) {
+            return SupportTemplatesError.file(SupportTemplatesError.Kind.IMPORT_FAILED, name);
+        }
+        final SupportTemplatesLoad.Parsed parsed = SupportTemplatesLoad.parse(data);
+        if (parsed.problem != null) {
+            return SupportTemplatesError.file(parsed.problem, name);
+        }
+        try {
+            if (!folder.isDirectory() && !folder.mkdirs()) {
+                throw new IOException("cannot create " + folder);
+            }
+            write(data, name);
+        } catch (IOException e) {
+            return SupportTemplatesError.file(SupportTemplatesError.Kind.IMPORT_FAILED, name);
+        }
+        return null;
+    }
+
+    private void write(byte[] data, String name) throws IOException {
+        final File file = new File(folder, name);
+        if (file.exists()) {
+            final File old = new File(folder, name + OLD_SUFFIX);
+            if (old.exists() && !old.delete()) {
+                throw new IOException("cannot replace " + old);
+            }
+            copy(file, old);
+        }
+        final File temporary = new File(folder, name + TEMPORARY_SUFFIX);
+        try (OutputStream output = new FileOutputStream(temporary)) {
+            output.write(data);
+            output.flush();
+        }
+        if (!temporary.renameTo(file)) {
+            temporary.delete();
+            throw new IOException("cannot write " + file);
+        }
+    }
+
+    private static void copy(File from, File to) throws IOException {
+        try (InputStream input = new FileInputStream(from);
+             OutputStream output = new FileOutputStream(to)) {
+            final byte[] buffer = new byte[COPY_BUFFER_SIZE];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                output.write(buffer, 0, read);
+            }
+        }
+    }
+
+    private void startRun() {
+        isRunning = true;
+        reloadAfterRun = false;
+        errors.clear();
+        updatedFiles.clear();
+        files = readFiles();
+        publish();
+
+        final List<String[]> requests = new ArrayList<>();
+        for (Map.Entry<String, SupportTemplatesFile> entry : files.entrySet()) {
+            final String url = entry.getValue().url;
+            if (url.isEmpty()) {
+                continue;
+            }
+            if (SupportTemplatesLoad.isFetchableUrl(url)) {
+                requests.add(new String[] { entry.getKey(), url });
+            } else {
+                errors.add(SupportTemplatesError.url(
+                    SupportTemplatesError.Kind.INVALID_URL, entry.getKey(), url
+                ));
+            }
+        }
+        log.log("read " + files.size() + " files, fetching " + requests.size());
+        if (requests.isEmpty()) {
+            finishRun();
+            return;
+        }
+        final int[] remaining = { requests.size() };
+        for (String[] request : requests) {
+            fetch.fetch(request[1], result -> queue.execute(() -> {
+                applyFetch(request[0], request[1], result);
+                remaining[0]--;
+                if (remaining[0] == 0) {
+                    finishRun();
+                }
+            }));
+        }
+    }
+
+    private Map<String, SupportTemplatesFile> readFiles() {
+        final Map<String, SupportTemplatesFile> result = new TreeMap<>();
+        final String[] names = folder.list();
+        if (names == null) {
+            return result;
+        }
+        Arrays.sort(names);
+        for (String name : names) {
+            if (!SupportTemplatesFile.isFileName(name)) {
+                continue;
+            }
+            final byte[] data;
+            try (InputStream input = new FileInputStream(new File(folder, name))) {
+                data = SupportTemplatesLoad.readCapped(input);
+            } catch (IOException e) {
+                errors.add(SupportTemplatesError.file(SupportTemplatesError.Kind.UNREADABLE, name));
+                continue;
+            }
+            final SupportTemplatesLoad.Parsed parsed = SupportTemplatesLoad.parse(data);
+            if (parsed.file != null) {
+                result.put(name, parsed.file);
+            } else {
+                errors.add(SupportTemplatesError.file(parsed.problem, name));
+            }
+        }
+        return result;
+    }
+
+    private void applyFetch(String name, String url, SupportTemplatesFetch.Result result) {
+        final SupportTemplatesFile existing = files.get(name);
+        if (existing == null || closed) {
+            return;
+        }
+        if (result.problem != null) {
+            errors.add(SupportTemplatesError.fetch(name, url, result));
+            log.log("'" + name + "' update failed");
+            return;
+        }
+        final SupportTemplatesLoad.Parsed parsed = SupportTemplatesLoad.parse(result.data);
+        if (parsed.file == null || parsed.file.questions.isEmpty()) {
+            final Kind kind = parsed.problem == Kind.NOT_TEXT
+                ? Kind.UPDATE_NOT_TEXT
+                : Kind.UPDATE_NO_TEMPLATES;
+            errors.add(SupportTemplatesError.url(kind, name, url));
+            log.log("'" + name + "' update failed");
+            return;
+        }
+        final SupportTemplatesFile merged =
+            SupportTemplatesUpdate.keepingOwnData(parsed.file, existing);
+        final SupportTemplatesDelta delta = SupportTemplatesUpdate.delta(existing, merged);
+        log.log("'" + name + "' fetched: " + delta.added.size() + " added, "
+            + delta.changed.size() + " changed, " + delta.removed.size() + " removed");
+        if (!delta.isEmpty()) {
+            try {
+                write(
+                    SupportTemplatesUpdate.rewrittenFile(result.data, existing.url, delta.keys),
+                    name
+                );
+            } catch (IOException e) {
+                errors.add(SupportTemplatesError.file(Kind.SAVE_FAILED, name));
+                return;
+            }
+            notify.updated(name, delta);
+            updatedFiles.add(name);
+        }
+        files.put(name, merged);
+    }
+
+    private void finishRun() {
+        isRunning = false;
+        final List<Runnable> operations = new ArrayList<>(operationsAfterRun);
+        operationsAfterRun.clear();
+        for (Runnable operation : operations) {
+            operation.run();
+        }
+        if (reloadAfterRun) {
+            startRun();
+            return;
+        }
+        publish();
+        final ReloadResult result = new ReloadResult(errors, updatedFiles);
+        final List<ResultCallback> callbacks = new ArrayList<>(completions);
+        completions.clear();
+        if (!callbacks.isEmpty()) {
+            main.execute(() -> {
+                for (ResultCallback callback : callbacks) {
+                    callback.done(result);
+                }
+            });
+        }
+    }
+
+    private void publish() {
+        final List<FileInfo> infos = new ArrayList<>();
+        for (Map.Entry<String, SupportTemplatesFile> entry : files.entrySet()) {
+            infos.add(new FileInfo(
+                entry.getKey(),
+                entry.getValue().questions.size(),
+                !entry.getValue().url.isEmpty()
+            ));
+        }
+        final State state = new State(infos, isRunning, errors);
+        final List<StateListener> callbacks;
+        final boolean changed;
+        synchronized (lock) {
+            currentTemplates = new SupportTemplates(files);
+            changed = !currentState.equals(state);
+            currentState = state;
+            callbacks = new ArrayList<>(listeners);
+        }
+        if (changed) {
+            main.execute(() -> {
+                for (StateListener callback : callbacks) {
+                    callback.changed(state);
+                }
+            });
+        }
+    }
+}

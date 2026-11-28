@@ -1,0 +1,130 @@
+package org.telegram.ui.supportmode;
+
+import static org.telegram.messenger.LocaleController.formatPluralString;
+import static org.telegram.messenger.LocaleController.formatString;
+import static org.telegram.messenger.LocaleController.getString;
+
+import android.text.TextUtils;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportTemplatesError;
+import org.telegram.messenger.supportmode.SupportTemplatesLoad;
+import org.telegram.messenger.supportmode.SupportTemplatesManager;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.Components.BulletinFactory;
+
+import java.util.ArrayList;
+import java.util.List;
+
+final class SupportTemplatesTexts {
+
+    private static final String ERROR_SEPARATOR = "\n\n";
+    private static final String NAME_SEPARATOR = ", ";
+
+    private SupportTemplatesTexts() {
+    }
+
+    static String fileInfo(SupportTemplatesManager.FileInfo file) {
+        final String templates =
+            formatPluralString("SupportTemplatesFileTemplates", file.templateCount);
+        if (!file.hasUrl) {
+            return templates;
+        }
+        return formatString(R.string.SupportTemplatesFileInfoUrl, templates);
+    }
+
+    static String footer(List<SupportTemplatesError> errors) {
+        if (errors.isEmpty()) {
+            return getString(R.string.SupportTemplatesSettingsInfo);
+        }
+        return formatString(R.string.SupportTemplatesLastReload, joined(errors));
+    }
+
+    static void showResult(
+        BaseFragment fragment,
+        SupportTemplatesManager.ReloadResult result,
+        String successText
+    ) {
+        if (fragment.getParentActivity() == null || fragment.getFragmentView() == null) {
+            return;
+        }
+        final String updated = result.updatedFiles.isEmpty() ? null : formatString(
+            R.string.SupportTemplatesUpdated, TextUtils.join(NAME_SEPARATOR, result.updatedFiles)
+        );
+        if (result.errors.isEmpty()) {
+            final String text = updated == null ? successText : successText + " " + updated;
+            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.info, text).show();
+            return;
+        }
+        final List<String> lines = errorLines(result.errors);
+        if (updated != null) {
+            lines.add(updated);
+        }
+        new AlertDialog.Builder(fragment.getParentActivity())
+            .setTitle(getString(R.string.SupportTemplatesErrorsTitle))
+            .setMessage(TextUtils.join(ERROR_SEPARATOR, lines))
+            .setPositiveButton(getString(R.string.OK), null)
+            .show();
+    }
+
+    private static String joined(List<SupportTemplatesError> errors) {
+        return TextUtils.join(ERROR_SEPARATOR, errorLines(errors));
+    }
+
+    private static List<String> errorLines(List<SupportTemplatesError> errors) {
+        final List<String> lines = new ArrayList<>();
+        for (SupportTemplatesError error : errors) {
+            lines.add(errorText(error));
+        }
+        return lines;
+    }
+
+    static String errorText(SupportTemplatesError error) {
+        switch (error.kind) {
+            case WRONG_NAME:
+                return formatString(R.string.SupportTemplatesErrorWrongName, error.name);
+            case NOT_TEXT:
+                return formatString(R.string.SupportTemplatesErrorNotText, error.name);
+            case NO_TEMPLATES:
+                return formatString(R.string.SupportTemplatesErrorNoTemplates, error.name);
+            case TOO_LARGE:
+                return formatString(R.string.SupportTemplatesErrorTooLarge, error.name, sizeText());
+            case IMPORT_FAILED:
+                return formatString(R.string.SupportTemplatesErrorImport, error.name);
+            case UNREADABLE:
+                return formatString(R.string.SupportTemplatesErrorUnreadable, error.name);
+            case INVALID_URL:
+                return urlText(R.string.SupportTemplatesErrorInvalidUrl, error);
+            case UPDATE_NETWORK:
+                return formatString(
+                    R.string.SupportTemplatesErrorUpdateNetwork, error.name, error.url, error.reason
+                );
+            case UPDATE_NO_DATA:
+                return urlText(R.string.SupportTemplatesErrorUpdateNoData, error);
+            case UPDATE_HTTP:
+                return formatString(
+                    R.string.SupportTemplatesErrorUpdateHttp, error.name, error.url, error.status
+                );
+            case UPDATE_TOO_LARGE:
+                return formatString(
+                    R.string.SupportTemplatesErrorUpdateTooLarge, error.name, error.url, sizeText()
+                );
+            case UPDATE_NOT_TEXT:
+                return urlText(R.string.SupportTemplatesErrorUpdateNotText, error);
+            case UPDATE_NO_TEMPLATES:
+                return urlText(R.string.SupportTemplatesErrorUpdateNoTemplates, error);
+            default:
+                return formatString(R.string.SupportTemplatesErrorSave, error.name);
+        }
+    }
+
+    private static String urlText(int resId, SupportTemplatesError error) {
+        return formatString(resId, error.name, error.url);
+    }
+
+    private static String sizeText() {
+        return AndroidUtilities.formatFileSize(SupportTemplatesLoad.MAX_FILE_SIZE);
+    }
+}
