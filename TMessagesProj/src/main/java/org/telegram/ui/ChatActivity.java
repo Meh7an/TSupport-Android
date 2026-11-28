@@ -2162,6 +2162,16 @@ public class ChatActivity extends BaseFragment implements
         }
 
         @Override
+        public void sendSupportContact(TLRPC.User contact, boolean withReply, boolean notify, long payStars) {
+            SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(contact, dialog_id, withReply ? replyingMessageObject : null, getThreadMessage(), null, null, notify, 0, 0);
+            params.sendMessageChatArguments = getMessageChatSendParams();
+            params.payStars = payStars;
+            params.monoForumPeer = getSendMonoForumPeerId();
+            params.suggestionParams = messageSuggestionParams;
+            getSendMessagesHelper().sendMessage(params);
+        }
+
+        @Override
         public void didPressStreamingStop() {
             BotForumHelper.getInstance(currentAccount).stopStreaming(dialog_id, (int) getTopicId());
             checkSendButtonBlockedByTyping(true);
@@ -2222,6 +2232,7 @@ public class ChatActivity extends BaseFragment implements
             if (suggestEmojiPanel != null) {
                 suggestEmojiPanel.onTextSelectionChanged(start, end);
             }
+            SupportTemplatesComposer.onComposerChanged(chatActivityEnterView);
         }
 
         @Override
@@ -2230,6 +2241,7 @@ public class ChatActivity extends BaseFragment implements
             if (mentionContainer != null && mentionContainer.getAdapter() != null) {
                 mentionContainer.getAdapter().searchUsernameOrHashtag(text, chatActivityEnterView.getCursorPosition(), messages, false, false);
             }
+            SupportTemplatesComposer.onComposerChanged(chatActivityEnterView);
             if (waitingForCharaterEnterRunnable != null) {
                 AndroidUtilities.cancelRunOnUIThread(waitingForCharaterEnterRunnable);
                 waitingForCharaterEnterRunnable = null;

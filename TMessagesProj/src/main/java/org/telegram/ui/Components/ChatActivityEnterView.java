@@ -307,6 +307,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         default void dropSupportSwitch() {}
 
+        default void sendSupportContact(TLRPC.User contact, boolean withReply, boolean notify, long payStars) {}
+
         void needSendTyping();
 
         void onTextChanged(CharSequence text, boolean bigChange, boolean fromDraft);
@@ -7300,6 +7302,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
 
     private boolean supportSwitchRequested;
+    private TLRPC.User supportContact;
     private SupportDoneButton supportDone;
     private SupportTemplatesComposer supportTemplates;
 
@@ -8624,6 +8627,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (sendByEnter && !ctrlPressed && !shiftPressed && !ignoreTextChange && !isPaste && editingMessageObject == null && count > before && charSequence.length() > 0 && charSequence.length() == start + count && charSequence.charAt(charSequence.length() - 1) == '\n') {
                     nextChangeIsSend = true;
                 }
+                if (supportTemplates != null && !ignoreTextChange && !isPaste && supportTemplates.takesReturn(charSequence, start, before, count)) {
+                    nextChangeIsSend = false;
+                }
                 isPaste = false;
                 checkSendButton(true);
                 CharSequence message = AndroidUtilities.getTrimmedString(charSequence.toString());
@@ -8650,6 +8656,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             public void afterTextChanged(Editable editable) {
                 checkIosIconVibrant(); // [INPUT-ICON-VIBRANT] the placeholder's layer only while empty
+                if (supportTemplates != null) {
+                    supportTemplates.afterTextChanged(editable);
+                }
                 if (ignorePrevTextChange) {
                     return;
                 }
@@ -11829,6 +11838,17 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
     }
 
+    public void sendWithSupportContact(TLRPC.User contact, boolean switches, long payStars) {
+        supportContact = contact;
+        supportSwitchRequested = switches;
+        try {
+            sendMessageInternal(true, 0, 0, payStars, false);
+        } finally {
+            supportContact = null;
+            supportSwitchRequested = false;
+        }
+    }
+
     private boolean prepareSupportSwitch(int scheduleDate, long payStars) {
         final boolean switches = supportSwitchRequested && delegate != null && scheduleDate == 0 && payStars == 0 && !isInScheduleMode();
         if (switches) {
@@ -11994,6 +12014,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             final boolean supportSwitch = prepareSupportSwitch(scheduleDate, payStars);
             if (processSendingText(message, notify, scheduleDate, scheduleRepeatPeriod, payStars)) {
+                if (supportContact != null) {
+                    delegate.sendSupportContact(supportContact, false, notify, payStars);
+                }
                 if (delegate.hasForwardingMessages() || (scheduleDate != 0 && !isInScheduleMode()) || isInScheduleMode()) {
                     if (messageEditText != null) {
                         messageEditText.setText("");
@@ -12015,6 +12038,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }, 200);
                 }
                 lastTypingTimeSend = 0;
+            } else if (supportContact != null && AndroidUtilities.getTrimmedString(message).length() == 0) {
+                delegate.sendSupportContact(supportContact, true, notify, payStars);
+                delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);
             } else if (forceShowSendButton) {
                 if (delegate != null) {
                     delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);

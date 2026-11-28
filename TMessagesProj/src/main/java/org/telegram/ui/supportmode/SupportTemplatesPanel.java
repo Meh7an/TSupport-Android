@@ -32,6 +32,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.supportmode.SupportTemplates;
 import org.telegram.messenger.supportmode.SupportTemplatesInput;
 import org.telegram.messenger.supportmode.SupportTemplatesQuestion;
+import org.telegram.messenger.supportmode.SupportTemplatesSlashList;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.CubicBezierInterpolator;
@@ -81,6 +82,7 @@ public final class SupportTemplatesPanel extends FrameLayout {
     private int selectedIndex;
     private float bottomOffset;
     private boolean open;
+    private boolean slashMode;
 
     public SupportTemplatesPanel(
         Context context,
@@ -211,13 +213,53 @@ public final class SupportTemplatesPanel extends FrameLayout {
         return open;
     }
 
+    public boolean isSlashMode() {
+        return open && slashMode;
+    }
+
     public void open() {
         if (open) {
             return;
         }
         open = true;
+        setSlashMode(false);
         searchField.setText("");
         search("");
+        appear();
+        searchField.requestFocus();
+        AndroidUtilities.showKeyboard(searchField);
+    }
+
+    public void openSlash(List<SupportTemplatesQuestion> slashRows) {
+        if (open) {
+            return;
+        }
+        open = true;
+        setSlashMode(true);
+        showRows(slashRows);
+        appear();
+    }
+
+    public void updateSlashRows(List<SupportTemplatesQuestion> slashRows) {
+        if (isSlashMode() && !rows.equals(slashRows)) {
+            showRows(slashRows);
+        }
+    }
+
+    public boolean canMoveSelection(int delta) {
+        return SupportTemplatesSlashList.canMove(selectedIndex, rows.size(), delta);
+    }
+
+    public SupportTemplatesQuestion selectedRow() {
+        return canMoveSelection(0) ? rows.get(selectedIndex) : null;
+    }
+
+    private void setSlashMode(boolean slash) {
+        slashMode = slash;
+        searchField.setVisibility(slash ? GONE : VISIBLE);
+    }
+
+    private void appear() {
         animate().cancel();
         card.animate().cancel();
         setVisibility(VISIBLE);
@@ -230,8 +272,6 @@ public final class SupportTemplatesPanel extends FrameLayout {
             .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
             .setUpdateListener(animation -> invalidate())
             .start();
-        searchField.requestFocus();
-        AndroidUtilities.showKeyboard(searchField);
     }
 
     public void close() {
@@ -255,7 +295,11 @@ public final class SupportTemplatesPanel extends FrameLayout {
     }
 
     private void search(String text) {
-        rows = SupportTemplatesInput.panelRows(templates.get().query(text));
+        showRows(templates.get().query(text));
+    }
+
+    private void showRows(List<SupportTemplatesQuestion> shown) {
+        rows = shown;
         selectedIndex = 0;
         updateRows();
         listView.scrollTo(0, 0);
@@ -292,14 +336,13 @@ public final class SupportTemplatesPanel extends FrameLayout {
         return true;
     }
 
-    private void moveSelection(int delta) {
-        final int index = selectedIndex + delta;
-        if (index < 0 || index >= rows.size()) {
+    public void moveSelection(int delta) {
+        if (!canMoveSelection(delta)) {
             return;
         }
-        selectedIndex = index;
+        selectedIndex += delta;
         updateRows();
-        final Row row = rowViews.get(index);
+        final Row row = rowViews.get(selectedIndex);
         listView.post(() -> listView.scrollToShow(row));
     }
 
@@ -350,7 +393,9 @@ public final class SupportTemplatesPanel extends FrameLayout {
             MeasureSpec.makeMeasureSpec(Math.max(0, fieldWidth), MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         );
-        final int searchHeight = searchField.getMeasuredHeight() + dp(CARD_INSET_DP) * 2;
+        final int searchHeight = slashMode
+            ? 0
+            : searchField.getMeasuredHeight() + dp(CARD_INSET_DP) * 2;
         listView.maxHeight = Math.min(dp(MAX_LIST_HEIGHT_DP), Math.max(0, available - searchHeight));
         super.onMeasure(
             widthMeasureSpec,

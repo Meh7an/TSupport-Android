@@ -1,8 +1,5 @@
 package org.telegram.messenger.supportmode;
 
-import java.util.ArrayList;
-import java.util.List;
-
 public final class SupportTemplatesInput {
 
     public enum Action {
@@ -21,10 +18,8 @@ public final class SupportTemplatesInput {
             return false;
         }
         for (SupportTemplatesFile file : templates.files.values()) {
-            for (SupportTemplatesQuestion question : file.questions.values()) {
-                if (!SupportTemplateContact.isContact(question.value)) {
-                    return true;
-                }
+            if (!file.questions.isEmpty()) {
+                return true;
             }
         }
         return false;
@@ -56,18 +51,6 @@ public final class SupportTemplatesInput {
         return autocomplete ? Action.OPEN : Action.EXPAND_OR_OPEN;
     }
 
-    public static List<SupportTemplatesQuestion> panelRows(
-        List<SupportTemplatesQuestion> results
-    ) {
-        final List<SupportTemplatesQuestion> rows = new ArrayList<>(results.size());
-        for (SupportTemplatesQuestion question : results) {
-            if (!SupportTemplateContact.isContact(question.value)) {
-                rows.add(question);
-            }
-        }
-        return rows;
-    }
-
     public static SupportTemplates.Expansion expansion(
         SupportTemplates templates,
         String text,
@@ -88,10 +71,6 @@ public final class SupportTemplatesInput {
 
     public static boolean fits(SupportTemplates.Expansion expansion, String text) {
         return expansion != null && expansion.range.fitsIn(text);
-    }
-
-    public static boolean inserts(SupportTemplates.Expansion expansion) {
-        return !SupportTemplateContact.isContact(expansion.value);
     }
 
     public static boolean isRightToLeft(String text) {

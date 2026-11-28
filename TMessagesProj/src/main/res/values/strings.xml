@@ -12256,4 +12256,7 @@
     <string name="SupportTemplatesPanelSearchHint">Search by question, keys or value</string>
     <string name="SupportTemplatesOpen">Templates</string>
     <string name="SupportTemplatesClose">Close Templates</string>
+    <string name="SupportContactTemplatesMalformed">This contact template is malformed</string>
+    <string name="SupportContactTemplatesFinishEditing">Finish editing before sending a contact template</string>
+    <string name="SupportContactTemplatesConfirmTitle">Confirmation</string>
 </resources>

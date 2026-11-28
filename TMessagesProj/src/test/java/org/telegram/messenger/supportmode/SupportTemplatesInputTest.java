@@ -11,8 +11,9 @@ import static org.telegram.messenger.supportmode.SupportTemplatesTesting.templat
 
 import org.junit.Test;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 public class SupportTemplatesInputTest {
 
@@ -56,9 +57,9 @@ public class SupportTemplatesInputTest {
     }
 
     @Test
-    public void usableTemplatesLeaveContactsOut() {
+    public void usableTemplatesCountContactTemplates() {
         assertTrue(SupportTemplatesInput.hasUsableTemplates(templates));
-        assertFalse(SupportTemplatesInput.hasUsableTemplates(contactsOnly));
+        assertTrue(SupportTemplatesInput.hasUsableTemplates(contactsOnly));
         assertFalse(SupportTemplatesInput.hasUsableTemplates(
             new SupportTemplates(Collections.emptyMap())
         ));
@@ -115,15 +116,23 @@ public class SupportTemplatesInputTest {
     }
 
     @Test
-    public void panelRowsDropContactTemplates() {
-        assertEquals(
-            Arrays.asList("Short", "Long"),
-            questions(SupportTemplatesInput.panelRows(templates.query("a")))
-        );
-        assertEquals(
-            Collections.emptyList(),
-            questions(SupportTemplatesInput.panelRows(templates.query("card")))
-        );
+    public void panelRowsKeepContactTemplatesWithinTheCap() {
+        assertEquals(Collections.singletonList("Agent"), questions(templates.query("card")));
+        final List<String> file = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            file.add("{QUESTION}");
+            file.add("Card " + i);
+            file.add("{KEYS}");
+            file.add("card" + i);
+            file.add("{VALUE}");
+            file.add("contact:+10" + i + " Sample Name");
+        }
+        final SupportTemplates contacts = templates("tl_cc.txt", parse(String.join("\n", file)));
+        final List<SupportTemplatesQuestion> rows = contacts.query("card");
+        assertEquals(SupportTemplates.QUERY_LIMIT, rows.size());
+        for (SupportTemplatesQuestion row : rows) {
+            assertTrue(SupportTemplateContact.isContact(row.value));
+        }
     }
 
     @Test
@@ -177,12 +186,11 @@ public class SupportTemplatesInputTest {
     }
 
     @Test
-    public void aContactKeyMatchesButInsertsNothing() {
-        final SupportTemplates.Expansion found =
-            SupportTemplatesInput.expansion(templates, "my card", 7, 7);
-        assertEquals(expansion(3, 4, "contact:+100 Sample Name\nHello"), found);
-        assertFalse(SupportTemplatesInput.inserts(found));
-        assertTrue(SupportTemplatesInput.inserts(expansion(0, 3, "long answer")));
+    public void aContactKeyExpandsLikeAnyOtherKey() {
+        assertEquals(
+            expansion(3, 4, "contact:+100 Sample Name\nHello"),
+            SupportTemplatesInput.expansion(templates, "my card", 7, 7)
+        );
     }
 
     @Test

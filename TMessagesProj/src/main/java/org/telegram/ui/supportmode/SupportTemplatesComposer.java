@@ -1,7 +1,9 @@
 package org.telegram.ui.supportmode;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
+import static org.telegram.messenger.LocaleController.getString;
 
+import android.text.Editable;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -11,15 +13,24 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.R;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.supportmode.SupportSettings;
+import org.telegram.messenger.supportmode.SupportTemplateContact;
+import org.telegram.messenger.supportmode.SupportTemplateContactChoice;
 import org.telegram.messenger.supportmode.SupportTemplateFiles;
 import org.telegram.messenger.supportmode.SupportTemplates;
 import org.telegram.messenger.supportmode.SupportTemplatesInput;
 import org.telegram.messenger.supportmode.SupportTemplatesQuestion;
+import org.telegram.messenger.supportmode.SupportTemplatesSlashList;
+import org.telegram.messenger.supportmode.SupportTextRange;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.AlertsCreator;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.ChatActivityEnterView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
@@ -38,11 +49,15 @@ public final class SupportTemplatesComposer
     private final ChatActivityEnterView enterView;
     private final ChatActivity chat;
     private final int account;
+    private final Theme.ResourcesProvider resourcesProvider;
     private final SupportTemplatesButton button;
     private final ViewTreeObserver.OnPreDrawListener followComposer;
 
     private SupportTemplatesPanel panel;
     private Consumer<Boolean> panelListener;
+    private SupportTextRange slashRange;
+    private int returnPosition = -1;
+    private boolean slashEnterDown;
     private boolean usableTemplates;
     private boolean available;
     private float slide;
@@ -60,6 +75,7 @@ public final class SupportTemplatesComposer
         this.enterView = enterView;
         this.chat = chat;
         this.account = chat.getCurrentAccount();
+        this.resourcesProvider = resourcesProvider;
         button = new SupportTemplatesButton(enterView.getContext(), resourcesProvider);
         button.setVisibility(View.GONE);
         button.setOnClickListener(view -> onButtonPressed());
@@ -153,6 +169,13 @@ public final class SupportTemplatesComposer
         }
     }
 
+    public static void onComposerChanged(ChatActivityEnterView enterView) {
+        final SupportTemplatesComposer composer = of(enterView);
+        if (composer != null) {
+            composer.updateSlash();
+        }
+    }
+
     public static void setBottomOffset(ChatActivityEnterView enterView, float offset) {
         final SupportTemplatesComposer composer = of(enterView);
         if (composer != null && composer.panel != null) {
@@ -220,6 +243,9 @@ public final class SupportTemplatesComposer
     }
 
     public boolean onKeyEvent(KeyEvent event) {
+        if (onSlashKey(event)) {
+            return true;
+        }
         if (event.getKeyCode() != KeyEvent.KEYCODE_TAB || event.isShiftPressed()
             || event.isCtrlPressed() || event.isAltPressed() || event.isMetaPressed()) {
             return false;
@@ -239,6 +265,123 @@ public final class SupportTemplatesComposer
             expandKey();
         }
         return true;
+    }
+
+    private boolean onSlashKey(KeyEvent event) {
+        switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                return onSlashReturn(event);
+            case KeyEvent.KEYCODE_DPAD_UP:
+                return onSlashMove(event, -1);
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                return onSlashMove(event, 1);
+            default:
+                return false;
+        }
+    }
+
+    private boolean onSlashMove(KeyEvent event, int delta) {
+        if (!isSlashOpen() || !panel.canMoveSelection(delta)) {
+            return false;
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            panel.moveSelection(delta);
+        }
+        return true;
+    }
+
+    private boolean onSlashReturn(KeyEvent event) {
+        final boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (slashEnterDown && (!down || event.getRepeatCount() > 0)) {
+            slashEnterDown = down;
+            return true;
+        }
+        slashEnterDown = false;
+        if (!down || selectedSlashRow() == null) {
+            return false;
+        }
+        slashEnterDown = true;
+        chooseSlash();
+        return true;
+    }
+
+    public boolean takesReturn(CharSequence text, int start, int before, int count) {
+        if (selectedSlashRow() == null) {
+            return false;
+        }
+        returnPosition = SupportTemplatesSlashList.returnPosition(
+            text, start, before, count, slashRange
+        );
+        return returnPosition >= 0;
+    }
+
+    public void afterTextChanged(Editable editable) {
+        final int position = returnPosition;
+        if (position < 0) {
+            return;
+        }
+        returnPosition = -1;
+        if (position < editable.length() && editable.charAt(position) == '\n') {
+            editable.delete(position, position + 1);
+        }
+        AndroidUtilities.runOnUIThread(this::chooseSlash);
+    }
+
+    private void updateSlash() {
+        final EditText field = enterView.getEditField();
+        if (panel == null || field == null || field.getText() == null || returnPosition >= 0) {
+            return;
+        }
+        refresh();
+        final SupportTemplatesSlashList list = SupportTemplatesSlashList.evaluate(
+            templates(),
+            available,
+            field.getText().toString(),
+            field.getSelectionStart(),
+            field.getSelectionEnd(),
+            panelState()
+        );
+        switch (list.action) {
+            case OPEN:
+                slashRange = list.range;
+                panel.openSlash(list.rows);
+                onPanelOpened();
+                break;
+            case UPDATE:
+                slashRange = list.range;
+                panel.updateSlashRows(list.rows);
+                break;
+            case CLOSE:
+                closePanel();
+                break;
+            default:
+                break;
+        }
+    }
+
+    private SupportTemplatesSlashList.Panel panelState() {
+        if (!isOpen(panel)) {
+            return SupportTemplatesSlashList.Panel.CLOSED;
+        }
+        return panel.isSlashMode()
+            ? SupportTemplatesSlashList.Panel.SLASH
+            : SupportTemplatesSlashList.Panel.SEARCH;
+    }
+
+    private boolean isSlashOpen() {
+        return panel != null && panel.isSlashMode();
+    }
+
+    private SupportTemplatesQuestion selectedSlashRow() {
+        return isSlashOpen() ? panel.selectedRow() : null;
+    }
+
+    private void chooseSlash() {
+        final SupportTemplatesQuestion row = selectedSlashRow();
+        if (row != null) {
+            choose(row.value, slashRange);
+        }
     }
 
     private void onButtonPressed() {
@@ -315,6 +458,10 @@ public final class SupportTemplatesComposer
             return;
         }
         panel.open();
+        onPanelOpened();
+    }
+
+    private void onPanelOpened() {
         button.setOpen(true);
         if (panelListener != null) {
             panelListener.accept(true);
@@ -322,6 +469,7 @@ public final class SupportTemplatesComposer
     }
 
     private void closePanel() {
+        slashRange = null;
         if (!isOpen(panel)) {
             return;
         }
@@ -351,15 +499,102 @@ public final class SupportTemplatesComposer
         if (expansion == null) {
             return false;
         }
-        if (SupportTemplatesInput.inserts(expansion)) {
-            insert(field, expansion.value, expansion.range.start, expansion.range.end());
-        }
+        choose(expansion.value, expansion.range);
         return true;
     }
 
-    private void insert(EditText field, String value, int start, int end) {
-        field.getText().replace(start, end, value);
-        field.setSelection(Math.min(start + value.length(), field.length()));
+    private void choose(String value, SupportTextRange range) {
+        final EditText field = enterView.getEditField();
+        if (field == null || field.getText() == null) {
+            return;
+        }
+        if (SupportTemplateContact.isContact(value)) {
+            chooseContact(field, value, range);
+            return;
+        }
+        focusField();
+        closePanel();
+        insert(field, value, range);
+    }
+
+    private void chooseContact(EditText field, String value, SupportTextRange range) {
+        final SupportTemplateContactChoice choice = SupportTemplateContactChoice.of(
+            value,
+            enterView.isEditingMessage(),
+            field.getText().toString(),
+            SupportTemplateContactChoice.selection(
+                field.getSelectionStart(),
+                field.getSelectionEnd()
+            ),
+            range
+        );
+        switch (choice.result) {
+            case MALFORMED:
+                toast(R.string.SupportContactTemplatesMalformed);
+                return;
+            case EDITING:
+                toast(R.string.SupportContactTemplatesFinishEditing);
+                return;
+            default:
+                break;
+        }
+        if (isOpen(panel) && !panel.isSlashMode()) {
+            focusField();
+        }
+        closePanel();
+        SupportTemplateContactSheet.show(
+            chat,
+            enterView,
+            resourcesProvider,
+            choice,
+            switches -> sendContact(choice.contact, range, switches)
+        );
+    }
+
+    private void sendContact(
+        SupportTemplateContact contact,
+        SupportTextRange range,
+        boolean switches
+    ) {
+        final EditText field = enterView.getEditField();
+        if (field == null || field.getText() == null) {
+            return;
+        }
+        insert(field, contact.comment, range);
+        final TLRPC.User user = new TLRPC.TL_user();
+        user.phone = contact.phone;
+        user.first_name = contact.firstName;
+        user.last_name = contact.lastName;
+        final int count = SupportTemplateContactChoice.paidMessageCount(
+            field.length(),
+            MessagesController.getInstance(account).getMaxMessageLength()
+        );
+        AlertsCreator.ensurePaidMessageConfirmation(
+            account,
+            chat.getDialogId(),
+            count,
+            price -> enterView.sendWithSupportContact(user, switches, price)
+        );
+    }
+
+    private void toast(int text) {
+        BulletinFactory.of(chat).createSimpleBulletin(R.raw.info, getString(text)).show();
+    }
+
+    private void insert(EditText field, String value, SupportTextRange range) {
+        final SupportTextRange target = range != null && range.fitsIn(field.getText())
+            ? range
+            : selection(field);
+        field.getText().replace(target.start, target.end(), value);
+        field.setSelection(Math.min(target.start + value.length(), field.length()));
+    }
+
+    private static SupportTextRange selection(EditText field) {
+        final int selectionStart = field.getSelectionStart();
+        final int selectionEnd = field.getSelectionEnd();
+        final int start = Math.max(0, Math.min(selectionStart, selectionEnd));
+        final int end = Math.min(field.length(), Math.max(selectionStart, selectionEnd));
+        return new SupportTextRange(start, Math.max(start, end) - start);
     }
 
     private void focusField() {
@@ -372,17 +607,7 @@ public final class SupportTemplatesComposer
 
     @Override
     public void onChosen(SupportTemplatesQuestion question) {
-        final EditText field = enterView.getEditField();
-        if (field == null || field.getText() == null) {
-            return;
-        }
-        focusField();
-        closePanel();
-        final int selectionStart = field.getSelectionStart();
-        final int selectionEnd = field.getSelectionEnd();
-        final int start = Math.max(0, Math.min(selectionStart, selectionEnd));
-        final int end = Math.min(field.length(), Math.max(selectionStart, selectionEnd));
-        insert(field, question.value, start, Math.max(start, end));
+        choose(question.value, isSlashOpen() ? slashRange : null);
     }
 
     @Override
