@@ -62,6 +62,7 @@ import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.support.LongSparseLongArray;
 import org.telegram.messenger.supportmode.SupportChatOrder;
 import org.telegram.messenger.supportmode.SupportController;
+import org.telegram.messenger.supportmode.SupportDraftRules;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
 import org.telegram.messenger.voip.GroupCallMessagesController;
 import org.telegram.messenger.voip.VoIPDebugToSend;
@@ -1472,9 +1473,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 return 0;
             }
         }
-        MediaDataController mediaDataController = getMediaDataController();
-        long date1 = DialogObject.getLastMessageOrDraftDate(dialog1, mediaDataController.getDraft(dialog1.id, 0));
-        long date2 = DialogObject.getLastMessageOrDraftDate(dialog2, mediaDataController.getDraft(dialog2.id, 0));
+        SupportController supportController = getSupportController();
+        long date1 = DialogObject.getLastMessageOrDraftDate(dialog1, supportController.sortDraft(dialog1.id));
+        long date2 = DialogObject.getLastMessageOrDraftDate(dialog2, supportController.sortDraft(dialog2.id));
         if (heldDialogOrder != null) {
             date1 = heldDialogOrder.sortDate(dialog1, date1);
             date2 = heldDialogOrder.sortDate(dialog2, date2);
@@ -1512,9 +1513,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 return 0;
             }
         }
-        MediaDataController mediaDataController = getMediaDataController();
-        long date1 = DialogObject.getLastMessageOrDraftDate(dialog1, mediaDataController.getDraft(dialog1.id, 0));
-        long date2 = DialogObject.getLastMessageOrDraftDate(dialog2, mediaDataController.getDraft(dialog2.id, 0));
+        SupportController supportController = getSupportController();
+        long date1 = DialogObject.getLastMessageOrDraftDate(dialog1, supportController.sortDraft(dialog1.id));
+        long date2 = DialogObject.getLastMessageOrDraftDate(dialog2, supportController.sortDraft(dialog2.id));
         if (heldDialogOrder != null) {
             date1 = heldDialogOrder.sortDate(dialog1, date1);
             date2 = heldDialogOrder.sortDate(dialog2, date2);
@@ -2136,7 +2137,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
                         if (pinnedRemoteDialogs != null && pinnedRemoteDialogs.dialogs.contains(newDialog)) {
                             getMediaDataController().processServerAiChatStyle(newDialog.id, 0, newDialog.draft); // [AI-ALWAYS]
-                            if (newDialog.draft instanceof TLRPC.TL_draftMessage) {
+                            if (newDialog.draft instanceof TLRPC.TL_draftMessage && !getSupportController().takesReceivedDraft(newDialog.id, 0, newDialog.draft, SupportDraftRules.Source.CHAT_LIST)) {
                                 getMediaDataController().saveDraft(newDialog.id, 0, newDialog.draft, null, false);
                             }
                             if (currentDialog != null) {
@@ -8021,6 +8022,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void putDraftDialogIfNeed(long dialogId, TLRPC.DraftMessage draftMessage) {
+        if (getSupportController().keepsMainDraftsLocal()) {
+            return;
+        }
         if (dialogs_dict.indexOfKey(dialogId) < 0) {
             if (ChatObject.isMonoForum(currentAccount, dialogId) && !ChatObject.canManageMonoForum(currentAccount, dialogId)) {
                 return;
@@ -11267,7 +11271,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     long key = new_dialogs_dict.keyAt(a);
                     TLRPC.Dialog value = new_dialogs_dict.valueAt(a);
                     mediaDataController.processServerAiChatStyle(value.id, 0, value.draft); // [AI-ALWAYS]
-                    if (value.draft instanceof TLRPC.TL_draftMessage && !getSupportController().routesResetDraft(value.id, value.draft)) {
+                    if (value.draft instanceof TLRPC.TL_draftMessage && !getSupportController().takesReceivedDraft(value.id, 0, value.draft, SupportDraftRules.Source.RESET)) {
                         mediaDataController.saveDraft(value.id, 0, value.draft, null, false);
                     }
                     dialogs_dict.put(key, value);
@@ -11849,7 +11853,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (!isCacheLoad) {
                         getMediaDataController().processServerAiChatStyle(value.id, 0, value.draft); // [AI-ALWAYS]
                     }
-                    if (!isCacheLoad && value.draft instanceof TLRPC.TL_draftMessage) {
+                    if (!isCacheLoad && value.draft instanceof TLRPC.TL_draftMessage && !getSupportController().takesReceivedDraft(value.id, 0, value.draft, SupportDraftRules.Source.CHAT_LIST)) {
                         getMediaDataController().saveDraft(value.id, 0, value.draft, null, false);
                     }
                     if (value.folder_id != folderId) {
@@ -18703,7 +18707,9 @@ public class MessagesController extends BaseController implements NotificationCe
                             DialogObject.getPeerDialogId(update.saved_peer_id): update.top_msg_id;
 
                         getMediaDataController().processServerAiChatStyle(did, threadId, update.draft); // [AI-ALWAYS]
-                        getMediaDataController().saveDraft(did, threadId, update.draft, null, true);
+                        if (!getSupportController().takesReceivedDraft(did, threadId, update.draft, SupportDraftRules.Source.UPDATE)) {
+                            getMediaDataController().saveDraft(did, threadId, update.draft, null, true);
+                        }
                     } else if (baseUpdate instanceof TL_stories.TL_updateStoriesStealthMode) {
                         TL_stories.TL_updateStoriesStealthMode storiesStealthModeUpdate = (TL_stories.TL_updateStoriesStealthMode) baseUpdate;
                         getStoriesController().setStealthMode(storiesStealthModeUpdate.stealth_mode);

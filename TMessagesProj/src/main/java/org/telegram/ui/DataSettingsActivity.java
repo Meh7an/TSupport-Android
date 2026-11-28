@@ -36,6 +36,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SaveToGallerySettingsHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.StatsController;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.voip.Instance;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -199,8 +200,13 @@ public class DataSettingsActivity extends BaseFragment {
         proxySectionRow = rowCount++;
         proxyRow = rowCount++;
         proxySection2Row = rowCount++;
-        clearDraftsRow = rowCount++;
-        clearDraftsSectionRow = rowCount++;
+        if (SupportController.getInstance(currentAccount).hidesDeleteAllCloudDrafts()) {
+            clearDraftsRow = -1;
+            clearDraftsSectionRow = -1;
+        } else {
+            clearDraftsRow = rowCount++;
+            clearDraftsSectionRow = rowCount++;
+        }
 
         if (listAdapter != null && fullNotify) {
             listAdapter.notifyDataSetChanged();

@@ -14,12 +14,14 @@ final class SupportChatFacts {
 
     private final MessagesController controller;
     private final MediaDataController mediaDataController;
+    private final SupportController supportController;
     private final long selfId;
     private final HashSet<Long> folderPeerIds;
 
     private SupportChatFacts(int account) {
         controller = MessagesController.getInstance(account);
         mediaDataController = MediaDataController.getInstance(account);
+        supportController = SupportController.getInstance(account);
         selfId = UserConfig.getInstance(account).getClientUserId();
         folderPeerIds = new HashSet<>(
             SupportFolderChats.namedDialogIds(controller.getDialogFilters())
@@ -59,9 +61,6 @@ final class SupportChatFacts {
         if (dialog == null) {
             return storedDate;
         }
-        return DialogObject.getLastMessageOrDraftDate(
-            dialog,
-            mediaDataController.getDraft(dialogId, 0)
-        );
+        return DialogObject.getLastMessageOrDraftDate(dialog, supportController.sortDraft(dialogId));
     }
 }

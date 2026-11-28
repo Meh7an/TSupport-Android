@@ -319,8 +319,37 @@ public class SupportController extends BaseController {
         return isActive();
     }
 
-    public boolean routesResetDraft(long dialogId, TLRPC.DraftMessage draft) {
-        return false;
+    public boolean keepsDraftLocal(long threadId) {
+        return SupportDraftRules.keepsLocal(isActive(), threadId);
+    }
+
+    public boolean keepsMainDraftsLocal() {
+        return keepsDraftLocal(SupportDraftRules.MAIN_THREAD);
+    }
+
+    public boolean hidesDeleteAllCloudDrafts() {
+        return isActive();
+    }
+
+    public TLRPC.DraftMessage sortDraft(long dialogId) {
+        if (keepsMainDraftsLocal()) {
+            return null;
+        }
+        return getMediaDataController().getDraft(dialogId, SupportDraftRules.MAIN_THREAD);
+    }
+
+    public boolean takesReceivedDraft(
+        long dialogId,
+        long threadId,
+        TLRPC.DraftMessage draft,
+        SupportDraftRules.Source source
+    ) {
+        final SupportDraftRules.Received received =
+            SupportDraftRules.received(isActive(), threadId, source);
+        if (received == SupportDraftRules.Received.ROUTE) {
+            routeReceivedDraft(dialogId, draft, source);
+        }
+        return received != SupportDraftRules.Received.STORE;
     }
 
     public void onDialogsReset() {
@@ -340,6 +369,14 @@ public class SupportController extends BaseController {
         if (order != null) {
             order.onReset();
         }
+    }
+
+    private void routeReceivedDraft(
+        long dialogId,
+        TLRPC.DraftMessage draft,
+        SupportDraftRules.Source source
+    ) {
+        FileLog.d("SupportController account " + currentAccount + " draft routed from " + source);
     }
 
     private SupportSendReader getSendReader() {

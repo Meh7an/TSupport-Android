@@ -5,7 +5,6 @@ import android.os.SystemClock;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
@@ -54,14 +53,14 @@ public final class SupportChatOrder {
         }
         final long mainHole = chatListLoader.serverHole(0);
         final long archiveHole = chatListLoader.serverHole(1);
-        final MediaDataController mediaDataController = MediaDataController.getInstance(account);
+        final SupportController supportController = SupportController.getInstance(account);
         order.beginPass();
         for (int i = 0, n = dialogs.size(); i < n; i++) {
             final TLRPC.Dialog dialog = dialogs.get(i);
             if (dialog instanceof TLRPC.TL_dialogFolder) {
                 continue;
             }
-            final long realDate = realDate(mediaDataController, dialog);
+            final long realDate = realDate(supportController, dialog);
             final long hole = dialog.folder_id == 1 ? archiveHole : mainHole;
             order.track(dialog.id, dialog.pinned, dialog.folder_id, realDate, hole);
         }
@@ -126,11 +125,11 @@ public final class SupportChatOrder {
     }
 
     private int heldCount(ArrayList<TLRPC.Dialog> dialogs) {
-        final MediaDataController mediaDataController = MediaDataController.getInstance(account);
+        final SupportController supportController = SupportController.getInstance(account);
         int count = 0;
         for (int i = 0, n = dialogs.size(); i < n; i++) {
             final TLRPC.Dialog dialog = dialogs.get(i);
-            final long realDate = realDate(mediaDataController, dialog);
+            final long realDate = realDate(supportController, dialog);
             if (order.sortDate(dialog.id, realDate) != realDate) {
                 count++;
             }
@@ -138,8 +137,8 @@ public final class SupportChatOrder {
         return count;
     }
 
-    private static long realDate(MediaDataController mediaDataController, TLRPC.Dialog dialog) {
-        return DialogObject.getLastMessageOrDraftDate(dialog, mediaDataController.getDraft(dialog.id, 0));
+    private static long realDate(SupportController supportController, TLRPC.Dialog dialog) {
+        return DialogObject.getLastMessageOrDraftDate(dialog, supportController.sortDraft(dialog.id));
     }
 
     private void log(String text) {
