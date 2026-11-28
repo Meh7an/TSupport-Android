@@ -10,17 +10,27 @@ import android.os.SystemClock;
 import android.view.ViewGroup;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.R;
+import org.telegram.messenger.UserObject;
 import org.telegram.messenger.supportmode.SupportChatWalk;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.supportmode.SupportDoneRules;
+import org.telegram.messenger.supportmode.SupportKeyboardRules;
+import org.telegram.messenger.supportmode.SupportSwipeRules;
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLObject;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.ChatPullingDownDrawable;
 import org.telegram.ui.Components.BackButtonMenu;
+import org.telegram.ui.Components.ChatActivityEnterView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 
 public final class SupportChatSwitcher implements NotificationCenter.NotificationCenterDelegate {
@@ -146,14 +156,97 @@ public final class SupportChatSwitcher implements NotificationCenter.Notificatio
             && chat.getParentActivity() != null;
     }
 
+    public boolean swipesInChat() {
+        final MessagesController controller = MessagesController.getInstance(account);
+        final long dialogId = chat.getDialogId();
+        return SupportSwipeRules.appliesToChat(
+            support().swipesToNextChat(),
+            SupportClaimScreens.isPlainChat(chat),
+            ChatObject.isChannelAndNotMegaGroup(chat.getCurrentChat()),
+            controller.isForum(dialogId) || controller.isMonoForum(dialogId)
+        );
+    }
+
+    public boolean swipes() {
+        if (!swipesInChat()) {
+            return false;
+        }
+        final ChatActivityEnterView field = chat.getChatActivityEnterView();
+        return field == null || SupportSwipeRules.allowsWithComposer(
+            field.hasText(),
+            field.isRecordingAudioVideo(),
+            field.hasAudioToSend()
+        );
+    }
+
+    public void updatePull(ChatPullingDownDrawable drawable) {
+        final long target = support().swipeTarget(chat.getDialogId(), chat.getDialogFilterId());
+        final TLObject peer = target == SupportChatWalk.NO_TARGET ? null : peerOf(target);
+        final CharSequence name = peer == null
+            ? LocaleController.getString(R.string.SupportSwipeNextNoUnreadChats)
+            : nameOf(peer);
+        drawable.updateSupportDialog(target, peer, name);
+    }
+
+    public boolean swipeTo(ChatPullingDownDrawable drawable) {
+        if (!drawable.isSupportPull()) {
+            return false;
+        }
+        if (drawable.nextDialogId != SupportChatWalk.NO_TARGET) {
+            switchTo(drawable.nextDialogId);
+        }
+        return true;
+    }
+
+    public boolean opensKeyboardOnOpen(boolean kept) {
+        final boolean plainChat = SupportClaimScreens.isPlainChat(chat);
+        final boolean skipped = plainChat
+            && !kept
+            && support().takeComposerFocusSkip(chat.getDialogId());
+        return SupportKeyboardRules.opensOnOpen(
+            plainChat,
+            kept,
+            skipped,
+            support().hidesKeyboardOnSwitch()
+        );
+    }
+
+    private TLObject peerOf(long dialogId) {
+        final MessagesController controller = MessagesController.getInstance(account);
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            final TLRPC.EncryptedChat encrypted =
+                controller.getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
+            return encrypted == null ? null : controller.getUser(encrypted.user_id);
+        }
+        if (DialogObject.isUserDialog(dialogId)) {
+            return controller.getUser(dialogId);
+        }
+        return controller.getChat(-dialogId);
+    }
+
+    private static CharSequence nameOf(TLObject peer) {
+        if (peer instanceof TLRPC.User) {
+            return UserObject.getFirstName((TLRPC.User) peer);
+        }
+        return ((TLRPC.Chat) peer).title;
+    }
+
     private boolean switchTo(long target) {
-        if (!applies() || !isTopFragment()) {
+        if (!SupportClaimScreens.isPlainChat(chat) || !isTopFragment()) {
             return false;
         }
         final ChatActivity next = createChat(target);
         if (next == null) {
             return false;
         }
+        final boolean hidesKeyboard = support().hidesKeyboardOnSwitch();
+        final boolean keepsKeyboard =
+            SupportKeyboardRules.keepsOnSwitch(hidesKeyboard, chat.isKeyboardVisible());
+        if (hidesKeyboard) {
+            support().skipComposerFocus(target);
+        }
+        FileLog.d("SupportChatSwitcher account " + account + " switch keyboard: "
+            + (hidesKeyboard ? "hide" : keepsKeyboard ? "keep" : "down"));
         final ViewGroup layoutView = chat.getParentLayout().getView();
         final Bitmap snapshot = snapshot(layoutView);
         support().releaseClaim(() -> {
@@ -167,7 +260,7 @@ public final class SupportChatSwitcher implements NotificationCenter.Notificatio
             chat.getDialogFilterId(),
             VISITED_LIMIT
         );
-        chat.supportReplaceWith(next);
+        chat.supportReplaceWith(next, keepsKeyboard);
         support().guardDone(target);
         if (snapshot != null) {
             fadeOut(layoutView, snapshot);

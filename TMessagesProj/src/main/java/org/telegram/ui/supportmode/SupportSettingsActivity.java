@@ -29,6 +29,8 @@ public class SupportSettingsActivity extends UniversalFragment
     public static final int ID_LOAD_MORE = 3;
     public static final int ID_FIX_CHATS_ORDER = 4;
     public static final int ID_SWITCHING = 6;
+    public static final int ID_HIDE_KEYBOARD = 7;
+    public static final int ID_SWIPE_NEXT = 8;
     private static final int ID_PERIOD_FIRST = 100;
     private static final int ID_SWITCH_FIRST = 200;
     private static final SupportSettings.SwitchBehavior[] SWITCH_BEHAVIORS = {
@@ -119,7 +121,11 @@ public class SupportSettingsActivity extends UniversalFragment
         items.add(UItem.asShadow(null));
 
         items.add(UItem.asCheck(ID_SEND_SILENTLY, getString(R.string.SupportSettingsSendSilently)).setChecked(settings.isSendAllSilently()));
-        items.add(UItem.asShadow(null));
+        items.add(UItem.asCheck(ID_HIDE_KEYBOARD, getString(R.string.SupportHideKeyboardTitle)).setChecked(settings.isHideKeyboardOnSwitch()));
+        items.add(UItem.asShadow(getString(R.string.SupportHideKeyboardInfo)));
+
+        items.add(UItem.asCheck(ID_SWIPE_NEXT, getString(R.string.SupportSwipeNextTitle)).setChecked(settings.isSwipeToNextChat()));
+        items.add(UItem.asShadow(getString(R.string.SupportSwipeNextInfo)));
 
         items.add(UItem.asCheck(ID_FIX_CHATS_ORDER, getString(R.string.SupportFixOrderTitle)).setChecked(settings.isFixChatsOrder()));
         items.add(UItem.asShadow(getString(R.string.SupportFixOrderInfo)));
@@ -177,6 +183,12 @@ public class SupportSettingsActivity extends UniversalFragment
         }
         if (item.id == ID_SEND_SILENTLY) {
             settings.setSendAllSilently(!settings.isSendAllSilently());
+            listView.adapter.update(true);
+        } else if (item.id == ID_HIDE_KEYBOARD) {
+            settings.setHideKeyboardOnSwitch(!settings.isHideKeyboardOnSwitch());
+            listView.adapter.update(true);
+        } else if (item.id == ID_SWIPE_NEXT) {
+            settings.setSwipeToNextChat(!settings.isSwipeToNextChat());
             listView.adapter.update(true);
         } else if (item.id == ID_FIX_CHATS_ORDER) {
             getSupport().setFixChatsOrder(!settings.isFixChatsOrder());

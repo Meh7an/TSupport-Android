@@ -33,6 +33,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
@@ -104,6 +105,8 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
     private final long currentDialog;
     private final Theme.ResourcesProvider resourcesProvider;
     private AnimatedEmojiDrawable animatedEmojiDrawable;
+    private boolean supportPull;
+    private CharSequence supportName;
 
     public ChatPullingDownDrawable(int currentAccount, View fragmentView, long currentDialog, int folderId, int filterId, long topicId, Theme.ResourcesProvider resourcesProvider) {
         this.fragmentView = fragmentView;
@@ -186,6 +189,35 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
         }
     }
 
+    public void updateSupportDialog(long dialogId, TLObject peer, CharSequence name) {
+        supportPull = true;
+        supportName = name;
+        recommendedChannel = false;
+        drawFolderBackground = false;
+        nextTopic = null;
+        nextChat = null;
+        dialogFolderId = folderId;
+        dialogFilterId = filterId;
+        lastWidth = 0;
+        emptyStub = peer == null;
+        nextDialogId = emptyStub ? 0 : dialogId;
+        if (emptyStub) {
+            imageReceiver.clearImage();
+            return;
+        }
+        final AvatarDrawable avatarDrawable = new AvatarDrawable();
+        avatarDrawable.setInfo(currentAccount, peer);
+        imageReceiver.setForUserOrChat(peer, avatarDrawable);
+        final TLRPC.Dialog dialog = MessagesController.getInstance(currentAccount).getDialog(dialogId);
+        final int count = dialog == null ? 0 : dialog.unread_count;
+        counterDrawable.setCount(count, false);
+        visibleCounterDrawable = count > 0;
+    }
+
+    public boolean isSupportPull() {
+        return supportPull;
+    }
+
     public void updateTopic() {
         recommendedChannel = false;
         drawFolderBackground = false;
@@ -242,7 +274,9 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
             lastWidth = width;
 
             CharSequence nameStr;
-            if (nextChat != null) {
+            if (supportName != null) {
+                nameStr = supportName;
+            } else if (nextChat != null) {
                 nameStr = nextChat.title;
             } else if (nextTopic != null) {
                 nameStr = nextTopic.title;
@@ -259,7 +293,10 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
             String str1 = null;
             String str2 = null;
 
-            if (recommendedChannel) {
+            if (supportPull) {
+                str1 = LocaleController.getString(R.string.SupportSwipeNextPull);
+                str2 = LocaleController.getString(R.string.SupportSwipeNextRelease);
+            } else if (recommendedChannel) {
                 str1 = LocaleController.getString(R.string.SwipeToGoNextRecommendedChannel);
                 str2 = LocaleController.getString(R.string.ReleaseToGoNextRecommendedChannel);
             } else if (isTopic) {

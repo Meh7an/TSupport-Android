@@ -12206,4 +12206,11 @@
     <string name="SupportSwitchingSendWithoutSwitching">Send without switching</string>
     <string name="SupportSwitchingNoUnreadChats">No more unread chats</string>
     <string name="SupportDoneNextAccessibility">Done, next chat</string>
+    <string name="SupportHideKeyboardTitle">Hide keyboard on switching</string>
+    <string name="SupportHideKeyboardInfo">Moving to another chat after sending, with Done, with a swipe or with the keyboard shortcuts closes the keyboard, leaving more room to read. With a hardware keyboard, typing stays in the composer.</string>
+    <string name="SupportSwipeNextTitle">Swipe up for the next unread chat</string>
+    <string name="SupportSwipeNextInfo">Swiping up at the bottom of a chat opens the next unread chat, as channels do. It goes the way sending would, and the chat you leave is not marked as read.</string>
+    <string name="SupportSwipeNextNoUnreadChats">You have no unread chats</string>
+    <string name="SupportSwipeNextPull">Pull up to go to the next unread chat</string>
+    <string name="SupportSwipeNextRelease">Release to go to the next unread chat</string>
 </resources>

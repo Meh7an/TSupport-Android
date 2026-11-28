@@ -59,6 +59,7 @@ public class SupportController extends BaseController {
     private volatile long resetStartedAt;
     private long doneGuardDialogId;
     private long doneGuardUntil;
+    private final SupportFocusSkip focusSkip = new SupportFocusSkip();
 
     public SupportController(int accountNum) {
         super(accountNum);
@@ -432,6 +433,36 @@ public class SupportController extends BaseController {
             && SupportDoneRules.isGuarded(SystemClock.elapsedRealtime(), doneGuardUntil);
     }
 
+    public boolean hidesKeyboardOnSwitch() {
+        final SupportSettings local = getSettings();
+        return local != null && SupportKeyboardRules.hidesOnSwitch(
+            local.isHideKeyboardOnSwitch(),
+            AndroidUtilities.usingHardwareInput
+        );
+    }
+
+    public void skipComposerFocus(long dialogId) {
+        focusSkip.skip(dialogId, SystemClock.elapsedRealtime());
+    }
+
+    public boolean takeComposerFocusSkip(long dialogId) {
+        return focusSkip.take(dialogId, SystemClock.elapsedRealtime());
+    }
+
+    public boolean swipesToNextChat() {
+        final SupportSettings local = getSettings();
+        return local != null && local.isSwipeToNextChat();
+    }
+
+    public long swipeTarget(long dialogId, int filterId) {
+        final SupportSettings local = getSettings();
+        if (local == null) {
+            return SupportChatWalk.NO_TARGET;
+        }
+        final boolean downward = SupportSwipeRules.isDownward(local.getSwitchBehavior());
+        return unreadChat(dialogId, filterId, null, downward);
+    }
+
     public long switchTarget(long dialogId, int filterId) {
         final SupportSettings local = getSettings();
         if (local == null) {
@@ -644,6 +675,7 @@ public class SupportController extends BaseController {
             claims = null;
             resetStartedAt = 0;
         }
+        focusSkip.clear();
         FileLog.d("SupportController account " + currentAccount + " reset");
     }
 }

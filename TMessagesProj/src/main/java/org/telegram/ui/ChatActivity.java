@@ -974,6 +974,7 @@ public class ChatActivity extends BaseFragment implements
     private SupportChatReads supportReads = SupportChatReads.UNRESTRICTED;
     private int supportClaimToken;
     private SupportChatSwitcher supportSwitcher;
+    private boolean supportKeepsKeyboard;
     private SupportChatDivider supportDivider;
     private int migrated_to;
     private boolean firstMessagesLoaded;
@@ -5477,7 +5478,9 @@ public class ChatActivity extends BaseFragment implements
                     if (pullingDownDrawable == null) {
                         pullingDownDrawable = new ChatPullingDownDrawable(currentAccount, fragmentView, dialog_id, dialogFolderId, dialogFilterId, getTopicId(), themeDelegate);
                         pullingDownDrawable.progressToBottomPanel = animatorPullingDownContainerVisibility.getFloatValue();
-                        if (nextChannels != null && !nextChannels.isEmpty()) {
+                        if (supportSwitcher != null && supportSwitcher.swipesInChat()) {
+                            supportSwitcher.updatePull(pullingDownDrawable);
+                        } else if (nextChannels != null && !nextChannels.isEmpty()) {
                             pullingDownDrawable.updateDialog(nextChannels.get(0));
                         } else if (isTopic) {
                             pullingDownDrawable.updateTopic();
@@ -6889,9 +6892,11 @@ public class ChatActivity extends BaseFragment implements
                     scrolled = super.scrollVerticallyBy(dy, recycler, state);
                 }
                 final boolean allowPullingDownScroll = !isInPollAddOptionMode() && !hasSelectedMessages();
-                if (allowPullingDownScroll && dy > 0 && scrolled == 0 && (ChatObject.isChannel(currentChat) && !currentChat.megagroup || isTopic && !UserObject.isBotForum(currentUser)) && chatMode != MODE_SAVED && chatMode != MODE_WELCOME_MESSAGES && chatMode != MODE_SCHEDULED && chatListView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING && !chatListView.isFastScrollAnimationRunning() && !chatListView.isMultiselect() && !isReport()) {
+                if (allowPullingDownScroll && dy > 0 && scrolled == 0 && (ChatObject.isChannel(currentChat) && !currentChat.megagroup || isTopic && !UserObject.isBotForum(currentUser) || supportSwitcher != null && supportSwitcher.swipes()) && chatMode != MODE_SAVED && chatMode != MODE_WELCOME_MESSAGES && chatMode != MODE_SCHEDULED && chatListView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING && !chatListView.isFastScrollAnimationRunning() && !chatListView.isMultiselect() && !isReport()) {
                     if (pullingDownOffset == 0 && pullingDownDrawable != null) {
-                        if (nextChannels != null && !nextChannels.isEmpty()) {
+                        if (supportSwitcher != null && supportSwitcher.swipesInChat()) {
+                            supportSwitcher.updatePull(pullingDownDrawable);
+                        } else if (nextChannels != null && !nextChannels.isEmpty()) {
                             pullingDownDrawable.updateDialog(nextChannels.get(0));
                         } else if (isTopic) {
                             pullingDownDrawable.updateTopic();
@@ -11880,6 +11885,9 @@ public class ChatActivity extends BaseFragment implements
         if (pullingDownDrawable == null) {
             return;
         }
+        if (supportSwitcher != null && supportSwitcher.swipeTo(pullingDownDrawable)) {
+            return;
+        }
         if (isTopic) {
             if (pullingDownDrawable.getTopic() != null) {
                 addToPulledTopicsMyself();
@@ -11913,7 +11921,8 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
-    public void supportReplaceWith(ChatActivity chatActivity) {
+    public void supportReplaceWith(ChatActivity chatActivity, boolean keepsKeyboard) {
+        chatActivity.supportKeepsKeyboard = keepsKeyboard;
         replacingChatActivity = true;
         presentFragment(chatActivity, true, true);
     }
@@ -28906,7 +28915,11 @@ public class ChatActivity extends BaseFragment implements
                 if (chatActivityEnterView != null && (threadMessageObject != null && threadMessageObject.getRepliesCount() == 0 && ChatObject.canSendMessages(currentChat) && !isTopic || chatMode == MODE_EDIT_BUSINESS_LINK)) {
                     chatActivityEnterView.setFieldFocused();
                     chatActivityEnterView.openKeyboard();
+                } else if (chatActivityEnterView != null && chatActivityEnterView.getVisibility() == View.VISIBLE && supportSwitcher != null && supportSwitcher.opensKeyboardOnOpen(supportKeepsKeyboard)) {
+                    chatActivityEnterView.setFieldFocused();
+                    chatActivityEnterView.openKeyboard();
                 }
+                supportKeepsKeyboard = false;
                 if (getMessagesController().isPromoDialog(dialog_id, true)) {
                     int type = getMessagesController().promoDialogType;
                     String message;
@@ -45768,6 +45781,9 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     protected boolean hideKeyboardOnShow() {
+        if (supportKeepsKeyboard) {
+            return false;
+        }
         if (threadMessageObject != null && threadMessageObject.getRepliesCount() == 0 && ChatObject.canSendMessages(currentChat)) {
             return false;
         }
