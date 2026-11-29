@@ -53,6 +53,8 @@ import androidx.core.graphics.ColorUtils;
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.ringtone.RingtoneDataStore;
+import org.telegram.messenger.supportmode.SupportTrailingTags;
+import org.telegram.messenger.supportmode.SupportTrailingTagsRules;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
 import org.telegram.messenger.utils.tlutils.TlUtils;
@@ -206,6 +208,7 @@ public class MessageObject {
     public CharSequence messageTextForReply;
     public CharSequence linkDescription;
     public CharSequence caption;
+    public SupportTrailingTagsRules.Footer supportTags;
     public CharSequence quizExplanation;
     public CharSequence youtubeDescription;
     public MessageObject replyMessageObject;
@@ -7964,6 +7967,7 @@ public class MessageObject {
             }
 
             addEntitiesToText(caption, useManualParse);
+            supportTags = SupportTrailingTags.footer(this, caption, true);
             caption = FormattedDateSpan.applyFormatedDateEntities(caption);
             if (isVideo()) {
                 addUrlsByPattern(isOutOwner(), caption, true, 3, (int) getDuration(), false);
@@ -9017,6 +9021,7 @@ public class MessageObject {
             return;
         }
         boolean hasUrls = applyEntities();
+        supportTags = SupportTrailingTags.footer(this, messageText, false);
         boolean noforwards = messageOwner != null && messageOwner.noforwards;
         if (!noforwards) {
             final long dialogId = getDialogId();

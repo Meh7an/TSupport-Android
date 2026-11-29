@@ -45,6 +45,8 @@ public class SupportSettingsActivity extends UniversalFragment
     public static final int ID_TEMPLATES_RELOAD = 11;
     private static final int ID_TEMPLATES_OWN = 12;
     public static final int ID_HIDE_OUTGOING_ONLY = 13;
+    public static final int ID_TRAILING_TAGS = 14;
+    public static final int ID_COLLAPSE_TAGS = 15;
     private static final int ID_PERIOD_FIRST = 100;
     private static final int ID_SWITCH_FIRST = 200;
     private static final int ID_TEMPLATE_FILE_FIRST = 1000;
@@ -155,6 +157,13 @@ public class SupportSettingsActivity extends UniversalFragment
         items.add(UItem.asCheck(ID_HIDE_OUTGOING_ONLY, getString(R.string.SupportHideOutgoingOnlyTitle)).setChecked(settings.isHideChatsWithoutIncomingMessages()));
         items.add(UItem.asShadow(getString(R.string.SupportHideOutgoingOnlyInfo)));
 
+        final boolean trailingTags = settings.isTrailingTags();
+        items.add(UItem.asCheck(ID_TRAILING_TAGS, getString(R.string.SupportTagsShow)).setChecked(trailingTags));
+        if (trailingTags) {
+            items.add(UItem.asCheck(ID_COLLAPSE_TAGS, getString(R.string.SupportTagsCollapse)).setChecked(settings.isCollapseMiddleTags()));
+        }
+        items.add(UItem.asShadow(getString(trailingTags ? R.string.SupportTagsInfo : R.string.SupportTagsInfoOff)));
+
         items.add(UItem.asHeader(ID_CHATS_PERIOD, getString(R.string.SupportChatLoadingHeader)));
         final int selected = settings.getChatLoadPeriod();
         for (int i = 0; i < SupportChatPeriod.PERIODS.length; i++) {
@@ -257,6 +266,12 @@ public class SupportSettingsActivity extends UniversalFragment
             listView.adapter.update(true);
         } else if (item.id == ID_HIDE_OUTGOING_ONLY) {
             getSupport().setHideChatsWithoutIncomingMessages(!settings.isHideChatsWithoutIncomingMessages());
+            listView.adapter.update(true);
+        } else if (item.id == ID_TRAILING_TAGS) {
+            settings.setTrailingTags(!settings.isTrailingTags());
+            listView.adapter.update(true);
+        } else if (item.id == ID_COLLAPSE_TAGS) {
+            settings.setCollapseMiddleTags(!settings.isCollapseMiddleTags());
             listView.adapter.update(true);
         } else if (item.id == ID_TEMPLATES_AUTOCOMPLETE) {
             settings.setTemplatesAutocomplete(!settings.isTemplatesAutocomplete());

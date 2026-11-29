@@ -118,6 +118,11 @@ public class SupportController extends BaseController {
         return local != null && local.isSendAllSilently();
     }
 
+    public boolean showsTrailingTags() {
+        final SupportSettings local = getSettings();
+        return local != null && local.isTrailingTags();
+    }
+
     public boolean blocksScheduling() {
         return isActive();
     }
