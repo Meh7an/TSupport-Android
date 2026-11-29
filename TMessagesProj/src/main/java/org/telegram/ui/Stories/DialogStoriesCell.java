@@ -64,6 +64,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
@@ -590,7 +591,8 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         oldMiniItems.clear();
         oldMiniItems.addAll(miniItems);
         items.clear();
-        if (type != TYPE_ARCHIVE) {
+        final boolean supportHidesSelf = SupportController.getInstance(currentAccount).isActive();
+        if (type != TYPE_ARCHIVE && !supportHidesSelf) {
             items.add(new Item(UserConfig.getInstance(currentAccount).getClientUserId()));
         }
 
@@ -602,7 +604,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             }
         }
         int size = items.size();
-        if (!storiesController.hasSelfStories()) {
+        if (!storiesController.hasSelfStories() && !supportHidesSelf) {
             size--;
         }
         int totalCount;
@@ -1245,6 +1247,9 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
     }
 
     public void openStoryRecorder(long dialogId) {
+        if (SupportController.getInstance(currentAccount).isActive()) {
+            return;
+        }
         if (dialogId == 0) {
             final StoriesController.StoryLimit storyLimit = MessagesController.getInstance(currentAccount).getStoriesController().checkStoryLimit();
             if (storyLimit != null && storyLimit.active(currentAccount)) {

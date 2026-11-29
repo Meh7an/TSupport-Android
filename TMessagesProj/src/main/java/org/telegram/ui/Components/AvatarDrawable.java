@@ -40,6 +40,7 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
+import org.telegram.ui.supportmode.SupportAbuseBotAvatar;
 
 import java.util.ArrayList;
 
@@ -102,6 +103,7 @@ public class AvatarDrawable extends Drawable {
     public static final int AVATAR_TYPE_PREMIUM = 25;
     public static final int AVATAR_TYPE_STARS = 26;
     public static final int AVATAR_TYPE_SUGGESTION = 27;
+    public static final int AVATAR_TYPE_SUPPORT_ABUSE_BOT = 28;
 
     /**
      * Matches {@link org.telegram.ui.Components.AvatarConstructorFragment#defaultColors}
@@ -222,6 +224,9 @@ public class AvatarDrawable extends Drawable {
         if (user != null) {
             setInfo(user.id, user.first_name, user.last_name, null, user != null && user.color != null ? UserObject.getColorId(user) : null, UserObject.getPeerColorForAvatar(currentAccount, user));
             drawDeleted = UserObject.isDeleted(user);
+            if (SupportAbuseBotAvatar.matches(currentAccount, user)) {
+                setAvatarType(AVATAR_TYPE_SUPPORT_ABUSE_BOT);
+            }
         }
     }
 
@@ -323,13 +328,17 @@ public class AvatarDrawable extends Drawable {
                 advancedGradient = new GradientTools();
             }
             advancedGradient.setColors(0xFF4D8DFF, 0xFF2BBFFF, 0xFF20E2CD, 0xFF0EE1F1);
+        } else if (avatarType == AVATAR_TYPE_SUPPORT_ABUSE_BOT) {
+            hasGradient = true;
+            color = SupportAbuseBotAvatar.topColor(resourcesProvider);
+            color2 = SupportAbuseBotAvatar.bottomColor(resourcesProvider);
         } else {
             hasGradient = true;
             color = getThemedColor(Theme.keys_avatar_background[getColorIndex(4)]);
             color2 = getThemedColor(Theme.keys_avatar_background2[getColorIndex(4)]);
         }
-        needApplyColorAccent = avatarType != AVATAR_TYPE_ARCHIVED && avatarType != AVATAR_TYPE_SAVED && avatarType != AVATAR_TYPE_STORY && avatarType != AVATAR_TYPE_ANONYMOUS && avatarType != AVATAR_TYPE_SUGGESTION && avatarType != AVATAR_TYPE_REPLIES && avatarType != AVATAR_TYPE_OTHER_CHATS;
-        avatarTypeColorsThemed = avatarType == AVATAR_TYPE_REGISTER || avatarType == AVATAR_TYPE_ARCHIVED || avatarType == AVATAR_TYPE_SUGGESTION || avatarType == AVATAR_TYPE_REPLIES || avatarType == AVATAR_TYPE_SAVED || avatarType == AVATAR_TYPE_OTHER_CHATS || avatarType == AVATAR_TYPE_STORY;
+        needApplyColorAccent = avatarType != AVATAR_TYPE_ARCHIVED && avatarType != AVATAR_TYPE_SAVED && avatarType != AVATAR_TYPE_STORY && avatarType != AVATAR_TYPE_ANONYMOUS && avatarType != AVATAR_TYPE_SUGGESTION && avatarType != AVATAR_TYPE_REPLIES && avatarType != AVATAR_TYPE_OTHER_CHATS && avatarType != AVATAR_TYPE_SUPPORT_ABUSE_BOT;
+        avatarTypeColorsThemed = avatarType == AVATAR_TYPE_REGISTER || avatarType == AVATAR_TYPE_ARCHIVED || avatarType == AVATAR_TYPE_SUGGESTION || avatarType == AVATAR_TYPE_REPLIES || avatarType == AVATAR_TYPE_SAVED || avatarType == AVATAR_TYPE_OTHER_CHATS || avatarType == AVATAR_TYPE_STORY || avatarType == AVATAR_TYPE_SUPPORT_ABUSE_BOT;
         avatarTypeColor = color;
         avatarTypeColor2 = color2;
         avatarTypeColorsGeneration = ThemeBind.generation();
@@ -360,6 +369,9 @@ public class AvatarDrawable extends Drawable {
             } else if (avatarType == AVATAR_TYPE_STORY) {
                 c = getThemedColor(Theme.key_stories_circle1);
                 c2 = getThemedColor(Theme.key_stories_circle2);
+            } else if (avatarType == AVATAR_TYPE_SUPPORT_ABUSE_BOT) {
+                c = SupportAbuseBotAvatar.topColor(resourcesProvider);
+                c2 = SupportAbuseBotAvatar.bottomColor(resourcesProvider);
             } else {
                 avatarTypeColorsThemed = false;
                 return;
@@ -737,6 +749,8 @@ public class AvatarDrawable extends Drawable {
                 drawable = Theme.avatarDrawables[23];
             } else if (avatarType == AVATAR_TYPE_SUGGESTION) {
                 drawable = Theme.avatarDrawables[24];
+            } else if (avatarType == AVATAR_TYPE_SUPPORT_ABUSE_BOT) {
+                drawable = SupportAbuseBotAvatar.icon(resourcesProvider);
             } else {
                 drawable = Theme.avatarDrawables[9];
             }
