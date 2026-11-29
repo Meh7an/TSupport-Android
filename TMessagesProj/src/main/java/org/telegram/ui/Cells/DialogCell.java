@@ -87,6 +87,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.ui.supportmode.SupportClaimScreens;
+import org.telegram.ui.supportmode.SupportOpenRowPaint;
 import org.telegram.messenger.utils.DrawableUtils;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
@@ -708,6 +709,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     private boolean isSelected;
+    private final SupportOpenRowPaint supportOpenRowPaint = new SupportOpenRowPaint();
 
     private RectF rect = new RectF();
     private DialogsAdapter.DialogsPreloader preloader;
@@ -4122,7 +4124,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (isSelected) {
             rect.set(0, 0, getMeasuredWidth(), AndroidUtilities.lerp(getMeasuredHeight(), getCollapsedHeight(), rightFragmentOpenedProgress));
             rect.offset(0, -translateY + collapseOffset);
-            canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_tabletSeletedPaint);
+            canvas.drawRoundRect(rect, cornersRadius, cornersRadius, supportOpenRowPaint.pick(currentAccount, resourcesProvider));
         }
 
         canvas.save();
@@ -4169,7 +4171,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_pinnedPaint);
 
                 if (isSelected) {
-                    canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_tabletSeletedPaint);
+                    canvas.drawRoundRect(rect, cornersRadius, cornersRadius, supportOpenRowPaint.pick(currentAccount, resourcesProvider));
                 }
 
                 if (currentDialogFolderId != 0 && (!SharedConfig.archiveHidden || archiveBackgroundProgress != 0)) {

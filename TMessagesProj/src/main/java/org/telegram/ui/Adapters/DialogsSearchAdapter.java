@@ -1483,6 +1483,18 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         return supportSearch.oneRowPerChat() ? supportSearch.openChat(message) : 0;
     }
 
+    public void onSupportRowOpened(int position) {
+        supportSearch.onRowOpened(position);
+    }
+
+    public void setSupportOpenedChat(long dialogId) {
+        supportSearch.setOpenedChat(dialogId);
+    }
+
+    public int walkSupportResults(boolean downward) {
+        return supportSearch.walk(downward);
+    }
+
     public ArrayList<MessageObject> allPublicPosts() {
         return supportSearch.posts(publicPosts);
     }
@@ -1490,13 +1502,13 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     @Override
     public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
         super.onAttachedToRecyclerView(recyclerView);
-        supportSearch.attach();
+        supportSearch.attach(recyclerView);
     }
 
     @Override
     public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
         super.onDetachedFromRecyclerView(recyclerView);
-        supportSearch.detach();
+        supportSearch.detach(recyclerView);
     }
 
     public Object getItem(int i) {
@@ -1831,6 +1843,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 ProfileSearchCell cell = (ProfileSearchCell) holder.itemView;
                 ThemeBind.backgroundColor(cell, Theme.key_windowBackgroundWhite);
                 long oldDialogId = cell.getDialogId();
+                final int supportPosition = position;
 
                 TLRPC.User user = null;
                 TLRPC.Chat chat = null;
@@ -2033,6 +2046,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 cell.setAd(obj instanceof TLRPC.TL_sponsoredPeer ? (TLRPC.TL_sponsoredPeer) obj : null);
                 cell.setData(user != null ? user : chat, encryptedChat, name, username, true, savedMessages);
                 cell.setChecked(delegate.isSelected(cell.getDialogId()), oldDialogId == cell.getDialogId());
+                supportSearch.markRow(cell, supportPosition);
                 break;
             }
             case VIEW_TYPE_GRAY_SECTION: {
@@ -2257,6 +2271,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 } else {
                     cell.setDialog(rowDialogId, messageObject, messageObject.messageOwner.date, false, false);
                 }
+                supportSearch.markRow(cell, position);
                 break;
             }
             case VIEW_TYPE_TOPIC_CELL: {

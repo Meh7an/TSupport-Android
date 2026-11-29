@@ -72,6 +72,7 @@ import org.telegram.ui.FilterCreateActivity;
 import org.telegram.ui.NotificationsSettingsActivity;
 import org.telegram.ui.Stories.StoriesUtilities;
 import org.telegram.ui.community.CommunityUtils;
+import org.telegram.ui.supportmode.SupportOpenRowPaint;
 
 import java.util.Locale;
 import java.util.HashSet;
@@ -102,6 +103,9 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
     public boolean useSeparator;
 
     private int currentAccount = UserConfig.selectedAccount;
+
+    private boolean supportOpenRow;
+    private SupportOpenRowPaint supportOpenRowPaint;
 
     private int nameLeft;
     private int nameTop;
@@ -966,6 +970,14 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             return;
         }
 
+        if (supportOpenRow) {
+            if (supportOpenRowPaint == null) {
+                supportOpenRowPaint = new SupportOpenRowPaint();
+            }
+            final Paint paint = supportOpenRowPaint.pick(currentAccount, resourcesProvider);
+            canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), paint);
+        }
+
         if (useSeparator) {
             Paint dividerPaint = null;
             if (customPaints && resourcesProvider != null) {
@@ -1200,6 +1212,13 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             return;
         }
         checkBox.setChecked(checked, animated);
+    }
+
+    public void setSupportOpenRow(boolean open) {
+        if (supportOpenRow != open) {
+            supportOpenRow = open;
+            invalidate();
+        }
     }
 
     @Override

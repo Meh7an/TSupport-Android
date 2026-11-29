@@ -5,6 +5,8 @@ import android.content.DialogInterface;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.recyclerview.widget.RecyclerView;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
@@ -49,6 +51,7 @@ public final class SupportDialogsSearch
     private final ArrayList<String> hashtags = new ArrayList<>();
     private final ArrayList<MessageObject> posts = new ArrayList<>();
     private final Runnable refresh = this::refresh;
+    private final SupportSearchBeside beside;
     private String query;
     private boolean attached;
     private boolean refreshScheduled;
@@ -69,6 +72,7 @@ public final class SupportDialogsSearch
         this.account = account;
         this.adapter = adapter;
         this.eligible = messagesSearch == 1 && dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT;
+        this.beside = new SupportSearchBeside(account, this, adapter);
     }
 
     public boolean applies() {
@@ -202,6 +206,26 @@ public final class SupportDialogsSearch
         return rowChat(message);
     }
 
+    public void onRowOpened(int position) {
+        beside.onRowOpened(position);
+    }
+
+    public void setOpenedChat(long dialogId) {
+        beside.setOpenedChat(dialogId);
+    }
+
+    public int walk(boolean downward) {
+        return beside.walk(downward);
+    }
+
+    public void markRow(View view, int position) {
+        beside.mark(view, position);
+    }
+
+    boolean hasQuery() {
+        return query != null && !query.trim().isEmpty();
+    }
+
     public void saveHashtag(CharSequence text) {
         if (!applies() || text == null) {
             return;
@@ -274,7 +298,8 @@ public final class SupportDialogsSearch
         ((TextCell) view).setTextAndIcon(hashtag.substring(1), icon, position != headCount() - 1);
     }
 
-    public void attach() {
+    public void attach(RecyclerView list) {
+        beside.attach(list);
         if (attached) {
             return;
         }
@@ -285,7 +310,8 @@ public final class SupportDialogsSearch
         center.addObserver(this, NotificationCenter.notificationsSettingsUpdated);
     }
 
-    public void detach() {
+    public void detach(RecyclerView list) {
+        beside.detach(list);
         if (!attached) {
             return;
         }
@@ -357,11 +383,11 @@ public final class SupportDialogsSearch
         }
     }
 
-    private long rowChat(MessageObject message) {
+    long rowChat(MessageObject message) {
         return support().searchRowChat(message);
     }
 
-    private static long dialogIdOf(Object row) {
+    static long dialogIdOf(Object row) {
         if (row instanceof DialogsSearchAdapter.RecentSearchObject) {
             return ((DialogsSearchAdapter.RecentSearchObject) row).did;
         }

@@ -263,6 +263,7 @@ import org.telegram.ui.Components.ViewPagerFixed;
 import org.telegram.ui.Stories.DialogStoriesCell;
 import org.telegram.ui.supportmode.SupportAbuseBotButton;
 import org.telegram.ui.supportmode.SupportLoadMoreCell;
+import org.telegram.ui.supportmode.SupportSearchBeside;
 import org.telegram.ui.Stories.StoriesController;
 import org.telegram.ui.Stories.StoriesListPlaceProvider;
 import org.telegram.ui.Stories.UserListPoller;
@@ -8041,6 +8042,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 return;
             }
+            searchViewPager.dialogsSearchAdapter.onSupportRowOpened(position);
         }
 
         if (dialogId == 0) {
@@ -8311,6 +8313,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
         return chatActivity;
+    }
+
+    public boolean supportWalkSearchResults(boolean downward) {
+        if (searchViewPager == null || !searching || actionBar.isActionModeShowed()
+            || searchViewPager.getCurrentView() != searchViewPager.searchContainer) {
+            return false;
+        }
+        final DialogsSearchAdapter adapter = searchViewPager.dialogsSearchAdapter;
+        final int position = adapter.walkSupportResults(downward);
+        if (position >= 0) {
+            final RecyclerView.LayoutManager manager = searchViewPager.searchListView.getLayoutManager();
+            final View view = manager == null ? null : manager.findViewByPosition(position);
+            onItemClick(view, position, adapter, 0, 0);
+        }
+        return position != SupportSearchBeside.NOT_SHOWN;
     }
 
     public void setOpenedDialogId(long dialogId, long topicId) {
@@ -11478,6 +11495,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updateVisibleRows(int mask, boolean animated) {
+        if ((mask & MessagesController.UPDATE_MASK_SELECT_DIALOG) != 0 && searchViewPager != null) {
+            searchViewPager.dialogsSearchAdapter.setSupportOpenedChat(openedDialogId.dialogId);
+        }
         if ((dialogsListFrozen && (mask & MessagesController.UPDATE_MASK_REORDER) == 0) || isPaused) {
             return;
         }
