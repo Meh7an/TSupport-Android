@@ -1,6 +1,7 @@
 package org.telegram.messenger.supportmode;
 
 import org.telegram.messenger.supportmode.SupportTemplatesError.Kind;
+import org.telegram.messenger.supportmode.SupportTemplatesFileChangeError.Problem;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -35,6 +36,10 @@ public final class SupportTemplatesManager {
         void done(ReloadResult result);
     }
 
+    public interface ChangeCallback {
+        void done(SupportTemplatesFileChangeError error);
+    }
+
     public interface Source {
         String name();
 
@@ -45,12 +50,14 @@ public final class SupportTemplatesManager {
         public final String name;
         public final int templateCount;
         public final boolean hasUrl;
+        public final String url;
         public final int editCount;
 
-        public FileInfo(String name, int templateCount, boolean hasUrl, int editCount) {
+        public FileInfo(String name, int templateCount, String url, int editCount) {
             this.name = name;
             this.templateCount = templateCount;
-            this.hasUrl = hasUrl;
+            this.hasUrl = !url.isEmpty();
+            this.url = url;
             this.editCount = editCount;
         }
 
@@ -61,17 +68,17 @@ public final class SupportTemplatesManager {
             }
             final FileInfo info = (FileInfo) other;
             return name.equals(info.name) && templateCount == info.templateCount
-                && hasUrl == info.hasUrl && editCount == info.editCount;
+                && url.equals(info.url) && editCount == info.editCount;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(name, templateCount, hasUrl, editCount);
+            return Objects.hash(name, templateCount, url, editCount);
         }
 
         @Override
         public String toString() {
-            return "FileInfo(" + name + ", " + templateCount + ", " + hasUrl + ", " + editCount
+            return "FileInfo(" + name + ", " + templateCount + ", " + url + ", " + editCount
                 + ")";
         }
     }
@@ -126,6 +133,7 @@ public final class SupportTemplatesManager {
 
     private static final String OLD_SUFFIX = ".old";
     private static final String TEMPORARY_SUFFIX = ".tmp";
+    private static final String RENAMING_SUFFIX = ".renaming";
     private static final int COPY_BUFFER_SIZE = 64 * 1024;
 
     private final File folder;
@@ -254,6 +262,161 @@ public final class SupportTemplatesManager {
         });
     }
 
+    public void changeFile(String name, String newName, String url, ChangeCallback completion) {
+        final ChangeCallback finish = error -> main.execute(() -> completion.done(error));
+        final String trimmedUrl = SupportTemplatesText.trimmed(url);
+        whenIdle(() -> {
+            final SupportTemplatesFile existing = files.get(name);
+            if (existing == null) {
+                finish.done(SupportTemplatesFileChangeError.of(Problem.FILE_MISSING));
+                return;
+            }
+            final Problem problem = renameProblem(name, newName);
+            if (problem != null) {
+                finish.done(SupportTemplatesFileChangeError.of(problem));
+                return;
+            }
+            if (trimmedUrl.equals(existing.url) || trimmedUrl.isEmpty()) {
+                applyFileChange(name, newName, trimmedUrl, null, finish);
+                return;
+            }
+            if (!SupportTemplatesLoad.isFetchableUrl(trimmedUrl)) {
+                finish.done(SupportTemplatesFileChangeError.of(Problem.INVALID_URL));
+                return;
+            }
+            log.log("verifying a new URL for '" + name + "'");
+            fetch.fetch(trimmedUrl, result -> {
+                if (result.problem != null) {
+                    finish.done(SupportTemplatesFileChangeError.fetch(result));
+                    return;
+                }
+                final SupportTemplatesLoad.Parsed parsed = SupportTemplatesLoad.parse(result.data);
+                if (parsed.file != null && !parsed.file.questions.isEmpty()) {
+                    whenIdle(() -> applyFileChange(name, newName, trimmedUrl, result.data, finish));
+                } else if (parsed.problem == Kind.NOT_TEXT) {
+                    finish.done(SupportTemplatesFileChangeError.of(Problem.NOT_TEXT));
+                } else {
+                    finish.done(SupportTemplatesFileChangeError.of(Problem.NO_TEMPLATES));
+                }
+            });
+        });
+    }
+
+    private Problem renameProblem(String name, String newName) {
+        if (newName.equals(name)) {
+            return null;
+        }
+        if (!SupportTemplatesFile.isValidName(newName)) {
+            return Problem.WRONG_NAME;
+        }
+        final String lowercasedNew = SupportTemplatesText.lowercased(newName);
+        for (String other : files.keySet()) {
+            final boolean sameName = SupportTemplatesText.lowercased(other).equals(lowercasedNew);
+            if (sameName && !other.equals(name)) {
+                return Problem.NAME_TAKEN;
+            }
+        }
+        if (SupportTemplatesText.lowercased(name).equals(lowercasedNew)) {
+            return null;
+        }
+        final String[] names = folder.list();
+        if (names != null) {
+            for (String other : names) {
+                if (SupportTemplatesText.lowercased(other).equals(lowercasedNew)) {
+                    return Problem.NAME_TAKEN;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void applyFileChange(
+        String name,
+        String newName,
+        String url,
+        byte[] downloaded,
+        ChangeCallback finish
+    ) {
+        final SupportTemplatesFile existing = files.get(name);
+        if (existing == null) {
+            finish.done(SupportTemplatesFileChangeError.of(Problem.FILE_MISSING));
+            return;
+        }
+        final Problem problem = renameProblem(name, newName);
+        if (problem != null) {
+            finish.done(SupportTemplatesFileChangeError.of(problem));
+            return;
+        }
+        final byte[] replacement;
+        if (downloaded != null) {
+            replacement = SupportTemplatesUpdate.rewrittenFile(
+                downloaded, url, Collections.emptyMap()
+            );
+        } else if (!url.equals(existing.url)) {
+            final byte[] current = readFile(name);
+            if (current == null) {
+                finish.done(SupportTemplatesFileChangeError.of(Problem.FILE_MISSING));
+                return;
+            }
+            replacement = SupportTemplatesUpdate.rewrittenFile(
+                current, url, Collections.emptyMap()
+            );
+        } else {
+            replacement = null;
+        }
+        try {
+            if (!newName.equals(name)) {
+                final File temporary = new File(folder, name + RENAMING_SUFFIX);
+                move(new File(folder, name), temporary);
+                move(temporary, new File(folder, newName));
+                final File old = new File(folder, name + OLD_SUFFIX);
+                if (old.exists()) {
+                    final File newOld = new File(folder, newName + OLD_SUFFIX);
+                    if (newOld.exists() && !newOld.delete()) {
+                        throw new IOException("cannot replace " + newOld);
+                    }
+                    move(old, newOld);
+                }
+            }
+            if (replacement != null) {
+                write(replacement, newName);
+            }
+        } catch (IOException e) {
+            log.log("could not change '" + name + "'");
+            finish.done(SupportTemplatesFileChangeError.of(Problem.SAVE_FAILED));
+            return;
+        }
+        final byte[] stored = readFile(newName);
+        final SupportTemplatesFile updated = stored != null
+            ? SupportTemplatesFile.parse(stored)
+            : existing;
+        files.remove(name);
+        files.put(newName, updated);
+        if (!newName.equals(name) && edits.containsKey(name)) {
+            edits.put(newName, edits.remove(name));
+            saveEdits();
+        }
+        log.log("changed '" + name + "'"
+            + (newName.equals(name) ? "" : " to '" + newName + "'")
+            + (replacement != null ? " with new content" : ""));
+        publish();
+        finish.done(null);
+    }
+
+    private byte[] readFile(String name) {
+        try (InputStream input = new FileInputStream(new File(folder, name))) {
+            return SupportTemplatesLoad.readCapped(input);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static void move(File from, File to) throws IOException {
+        if (!from.renameTo(to)) {
+            throw new IOException("cannot move " + from + " to " + to);
+        }
+    }
+
     public List<SupportTemplatesListEntry> listEntries(String fileName) {
         final SupportTemplatesFile file;
         final Map<String, SupportTemplateEdit> fileEdits;
@@ -273,6 +436,14 @@ public final class SupportTemplatesManager {
         synchronized (lock) {
             return SupportTemplatesEdits.ownEntries(currentOwn);
         }
+    }
+
+    public String exportText(String fileName) {
+        return SupportTemplatesEdits.exportText(listEntries(fileName));
+    }
+
+    public String ownExportText() {
+        return SupportTemplatesEdits.exportText(ownEntries());
     }
 
     public SupportOwnTemplate ownTemplate(String id) {
@@ -654,7 +825,7 @@ public final class SupportTemplatesManager {
             infos.add(new FileInfo(
                 entry.getKey(),
                 entry.getValue().questions.size(),
-                !entry.getValue().url.isEmpty(),
+                entry.getValue().url,
                 SupportTemplatesEdits.editCount(entry.getValue(), fileEdits)
             ));
         }

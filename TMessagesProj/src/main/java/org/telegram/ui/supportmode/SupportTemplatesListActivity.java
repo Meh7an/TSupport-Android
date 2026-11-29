@@ -4,10 +4,13 @@ import static org.telegram.messenger.LocaleController.formatPluralString;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.view.View;
 import android.widget.EditText;
 
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.supportmode.SupportController;
@@ -15,8 +18,11 @@ import org.telegram.messenger.supportmode.SupportTemplateFiles;
 import org.telegram.messenger.supportmode.SupportTemplatesListEntry;
 import org.telegram.messenger.supportmode.SupportTemplatesListSearch;
 import org.telegram.messenger.supportmode.SupportTemplatesManager;
+import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.SimpleActionBarMenuItem;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -31,9 +37,16 @@ public class SupportTemplatesListActivity extends UniversalFragment
 
     private static final int ID_RESTORE_DEFAULTS = 1;
     private static final int ID_NEW_TEMPLATE = 2;
+    private static final int ID_FILE_NAME = 3;
+    private static final int ID_FILE_URL = 4;
+    private static final int ID_EXPORT = 5;
     private static final int ID_TEMPLATE_FIRST = 1000;
+    private static final int REQUEST_EXPORT = 4251;
+    private static final String EXPORT_MIME_TYPE = "text/plain";
+    private static final String OWN_EXPORT_NAME = "tl_my_templates.txt";
 
-    private final String fileName;
+    private String fileName;
+    private SimpleActionBarMenuItem exportItem;
     private List<SupportTemplatesListEntry> entries = Collections.emptyList();
     private SupportTemplatesListSearch search = new SupportTemplatesListSearch(entries);
     private final List<SupportTemplatesListEntry> shown = new ArrayList<>();
@@ -103,6 +116,19 @@ public class SupportTemplatesListActivity extends UniversalFragment
             .setIsSearchField(true)
             .setActionBarMenuItemSearchListener(new SearchListener());
         searchItem.setSearchFieldHint(getString(R.string.Search));
+        exportItem = simpleActionBar.createMenu().addItem(ID_EXPORT, R.drawable.msg_header_share);
+        exportItem.setContentDescription(getString(R.string.SupportTemplatesExport));
+        exportItem.setShown(canExport(), false);
+        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) {
+                    finishFragment();
+                } else if (id == ID_EXPORT) {
+                    pickExportFile();
+                }
+            }
+        });
         return fragmentView;
     }
 
@@ -146,9 +172,21 @@ public class SupportTemplatesListActivity extends UniversalFragment
             entries = fileName != null ? templates.listEntries(fileName) : templates.ownEntries();
             search = new SupportTemplatesListSearch(entries);
         }
+        if (exportItem != null) {
+            exportItem.setShown(canExport() && !isSearchActive, true);
+        }
         if (!isSearchActive) {
             if (fileName != null) {
                 final int editCount = editCount(state);
+                final String url = fileUrl(state);
+                items.add(UItem.asButton(
+                    ID_FILE_NAME, getString(R.string.SupportTemplatesFileName), fileName
+                ));
+                items.add(UItem.asButton(
+                    ID_FILE_URL,
+                    getString(R.string.SupportTemplatesFileUrl),
+                    url.isEmpty() ? getString(R.string.SupportTemplatesFileUrlNone) : url
+                ));
                 items.add(UItem.asButton(
                     ID_RESTORE_DEFAULTS, getString(R.string.SupportTemplatesRestoreDefaults)
                 ).red().setEnabled(editCount > 0));
@@ -188,7 +226,9 @@ public class SupportTemplatesListActivity extends UniversalFragment
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
-        if (item.id == ID_RESTORE_DEFAULTS) {
+        if (item.id == ID_FILE_NAME || item.id == ID_FILE_URL) {
+            openFile();
+        } else if (item.id == ID_RESTORE_DEFAULTS) {
             confirmRestoreDefaults();
         } else if (item.id == ID_NEW_TEMPLATE) {
             presentFragment(SupportTemplateEditActivity.forOwn(null));
@@ -206,13 +246,88 @@ public class SupportTemplatesListActivity extends UniversalFragment
         return SupportController.getInstance(currentAccount).getTemplateFiles();
     }
 
-    private int editCount(SupportTemplatesManager.State state) {
+    private SupportTemplatesManager.FileInfo fileInfo(SupportTemplatesManager.State state) {
         for (SupportTemplatesManager.FileInfo file : state.files) {
             if (file.name.equals(fileName)) {
-                return file.editCount;
+                return file;
             }
         }
-        return 0;
+        return null;
+    }
+
+    private int editCount(SupportTemplatesManager.State state) {
+        final SupportTemplatesManager.FileInfo file = fileInfo(state);
+        return file != null ? file.editCount : 0;
+    }
+
+    private String fileUrl(SupportTemplatesManager.State state) {
+        final SupportTemplatesManager.FileInfo file = fileInfo(state);
+        return file != null ? file.url : "";
+    }
+
+    private boolean canExport() {
+        final SupportTemplateFiles templates = getTemplateFiles();
+        if (templates == null) {
+            return false;
+        }
+        if (fileName != null) {
+            return editCount(templates.state()) > 0;
+        }
+        return templates.state().ownTemplateCount > 0;
+    }
+
+    private void openFile() {
+        final SupportTemplateFiles templates = getTemplateFiles();
+        if (fileName == null || templates == null) {
+            return;
+        }
+        presentFragment(new SupportTemplateFileActivity(
+            fileName, fileUrl(templates.state()), newName -> {
+                fileName = newName;
+                loadedRevision = -1;
+                if (simpleActionBar != null) {
+                    simpleActionBar.setTitle(newName);
+                }
+                updateList();
+            }
+        ));
+    }
+
+    private void pickExportFile() {
+        try {
+            final Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(EXPORT_MIME_TYPE);
+            intent.putExtra(Intent.EXTRA_TITLE, fileName != null ? fileName : OWN_EXPORT_NAME);
+            startActivityForResult(intent, REQUEST_EXPORT);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode != REQUEST_EXPORT || resultCode != Activity.RESULT_OK) {
+            return;
+        }
+        final SupportTemplateFiles templates = getTemplateFiles();
+        if (data == null || data.getData() == null || templates == null) {
+            return;
+        }
+        templates.export(fileName, data.getData(), saved -> {
+            if (getParentActivity() == null || getFragmentView() == null) {
+                return;
+            }
+            if (saved) {
+                BulletinFactory.of(this).createSimpleBulletin(
+                    R.raw.done, getString(R.string.SupportTemplatesExportSaved)
+                ).show();
+            } else {
+                BulletinFactory.of(this).createErrorBulletin(
+                    getString(R.string.SupportTemplatesFileErrorSave)
+                ).show();
+            }
+        });
     }
 
     private static String statusLabel(SupportTemplatesListEntry.Status status) {

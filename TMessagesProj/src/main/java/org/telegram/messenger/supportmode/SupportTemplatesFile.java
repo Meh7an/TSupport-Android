@@ -48,6 +48,23 @@ public final class SupportTemplatesFile {
         return lowercased.startsWith(NAME_PREFIX) && lowercased.endsWith(NAME_SUFFIX);
     }
 
+    public static String normalizedName(String name) {
+        String result = SupportTemplatesText.trimmed(name);
+        if (!SupportTemplatesText.lowercased(result).startsWith(NAME_PREFIX)) {
+            result = NAME_PREFIX + result;
+        }
+        if (!SupportTemplatesText.lowercased(result).endsWith(NAME_SUFFIX)) {
+            result = result + NAME_SUFFIX;
+        }
+        return result;
+    }
+
+    public static boolean isValidName(String name) {
+        return isFileName(name)
+            && name.indexOf('/') < 0
+            && !SupportTemplatesText.lowercased(name).equals(NAME_PREFIX + NAME_SUFFIX);
+    }
+
     public static SupportTemplatesFile parse(byte[] data) {
         final Parser parser = new Parser();
         SupportTemplatesReader.read(data, parser);

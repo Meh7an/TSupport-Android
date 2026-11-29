@@ -9,6 +9,7 @@ import android.text.TextUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.messenger.supportmode.SupportTemplatesError;
+import org.telegram.messenger.supportmode.SupportTemplatesFileChangeError;
 import org.telegram.messenger.supportmode.SupportTemplatesLoad;
 import org.telegram.messenger.supportmode.SupportTemplatesManager;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -137,6 +138,40 @@ final class SupportTemplatesTexts {
                 return urlText(R.string.SupportTemplatesErrorUpdateNoTemplates, error);
             default:
                 return formatString(R.string.SupportTemplatesErrorSave, error.name);
+        }
+    }
+
+    static String fileChangeErrorText(SupportTemplatesFileChangeError error) {
+        switch (error.problem) {
+            case WRONG_NAME:
+                return getString(R.string.SupportTemplatesFileErrorWrongName);
+            case NAME_TAKEN:
+                return getString(R.string.SupportTemplatesFileErrorNameTaken);
+            case FILE_MISSING:
+                return getString(R.string.SupportTemplatesFileErrorMissing);
+            case INVALID_URL:
+                return getString(R.string.SupportTemplatesFileErrorInvalidUrl);
+            case FETCH:
+                return fetchErrorText(error);
+            case NOT_TEXT:
+                return getString(R.string.SupportTemplatesFileErrorNotText);
+            case NO_TEMPLATES:
+                return getString(R.string.SupportTemplatesFileErrorNoTemplates);
+            default:
+                return getString(R.string.SupportTemplatesFileErrorSave);
+        }
+    }
+
+    private static String fetchErrorText(SupportTemplatesFileChangeError error) {
+        switch (error.fetchKind) {
+            case UPDATE_NETWORK:
+                return formatString(R.string.SupportTemplatesFileErrorNetwork, error.reason);
+            case UPDATE_HTTP:
+                return formatString(R.string.SupportTemplatesFileErrorHttp, error.status);
+            case UPDATE_TOO_LARGE:
+                return formatString(R.string.SupportTemplatesFileErrorTooLarge, sizeText());
+            default:
+                return getString(R.string.SupportTemplatesFileErrorNoData);
         }
     }
 

@@ -10,11 +10,14 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BaseController;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.Utilities;
 
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -23,6 +26,7 @@ public final class SupportTemplateFiles extends BaseController {
 
     private static final String FOLDER_NAME = "TEMPLATES";
     private static final String ACCOUNT_FOLDER_PREFIX = "account";
+    private static final String EXPORT_MODE = "wt";
 
     private final SupportTemplatesManager manager;
 
@@ -73,6 +77,39 @@ public final class SupportTemplateFiles extends BaseController {
 
     public void removeFile(String name) {
         manager.removeFile(name);
+    }
+
+    public void changeFile(
+        String name,
+        String newName,
+        String url,
+        SupportTemplatesManager.ChangeCallback completion
+    ) {
+        manager.changeFile(name, newName, url, completion);
+    }
+
+    public String exportText(String fileName) {
+        return fileName != null ? manager.exportText(fileName) : manager.ownExportText();
+    }
+
+    public void export(String fileName, Uri uri, Utilities.Callback<Boolean> done) {
+        final ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
+        final byte[] data = exportText(fileName).getBytes(StandardCharsets.UTF_8);
+        Utilities.globalQueue.postRunnable(() -> {
+            boolean saved = false;
+            try (OutputStream output = resolver.openOutputStream(uri, EXPORT_MODE)) {
+                if (output == null) {
+                    throw new FileNotFoundException(uri.toString());
+                }
+                output.write(data);
+                output.flush();
+                saved = true;
+            } catch (IOException | RuntimeException e) {
+                FileLog.e(e);
+            }
+            final boolean result = saved;
+            AndroidUtilities.runOnUIThread(() -> done.run(result));
+        });
     }
 
     public List<SupportTemplatesListEntry> listEntries(String fileName) {

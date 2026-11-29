@@ -113,6 +113,23 @@ public final class SupportTemplatesEdits {
         return result;
     }
 
+    public static String exportText(List<SupportTemplatesListEntry> entries) {
+        final StringBuilder result = new StringBuilder();
+        for (SupportTemplatesListEntry entry : entries) {
+            if (entry.status == SupportTemplatesListEntry.Status.REMOVED) {
+                continue;
+            }
+            final SupportTemplatesQuestion template = entry.template;
+            result.append("{QUESTION}\n").append(template.question).append('\n');
+            if (!template.originalKeys.isEmpty()) {
+                result.append("{KEYS}\n").append(String.join("\n", template.originalKeys))
+                    .append('\n');
+            }
+            result.append("{VALUE}\n").append(template.value).append("\n\n");
+        }
+        return result.toString();
+    }
+
     public static int editCount(SupportTemplatesFile file, Map<String, SupportTemplateEdit> edits) {
         if (edits == null) {
             return 0;

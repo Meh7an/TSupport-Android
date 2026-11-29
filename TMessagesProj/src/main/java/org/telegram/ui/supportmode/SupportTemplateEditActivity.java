@@ -209,7 +209,7 @@ public class SupportTemplateEditActivity extends UniversalFragment {
         items.add(UItem.asShadow(null));
     }
 
-    private static void focusOnTap(EditTextCell cell) {
+    static void focusOnTap(EditTextCell cell) {
         cell.setOnClickListener(view -> {
             cell.editText.requestFocus();
             AndroidUtilities.showKeyboard(cell.editText);

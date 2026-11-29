@@ -179,7 +179,7 @@ public class SupportTemplatesManagerTest {
         assertEquals(Collections.emptyList(), result.errors);
         assertEquals(
             Collections.singletonList(
-                new SupportTemplatesManager.FileInfo("TL_one.TXT", 1, false, 0)
+                new SupportTemplatesManager.FileInfo("TL_one.TXT", 1, "", 0)
             ),
             manager.state().files
         );
@@ -610,6 +610,223 @@ public class SupportTemplatesManagerTest {
         reload(manager);
         assertEquals("B", valueOf(manager, "ka"));
         assertEquals(0, manager.state().files.get(0).editCount);
+    }
+
+    private static SupportTemplatesFileChangeError changeFile(
+        SupportTemplatesManager manager,
+        String name,
+        String newName,
+        String url
+    ) throws InterruptedException {
+        final CountDownLatch done = new CountDownLatch(1);
+        final AtomicReference<SupportTemplatesFileChangeError> error = new AtomicReference<>();
+        manager.changeFile(name, newName, url, value -> {
+            error.set(value);
+            done.countDown();
+        });
+        assertTrue(done.await(WAIT_SECONDS, TimeUnit.SECONDS));
+        return error.get();
+    }
+
+    private static SupportTemplatesFileChangeError problem(
+        SupportTemplatesFileChangeError.Problem problem
+    ) {
+        return SupportTemplatesFileChangeError.of(problem);
+    }
+
+    @Test
+    public void renameMovesTheFileItsOldCopyAndItsEdits() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(manager, picked("tl_one.txt", "{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nB"));
+        importFiles(manager, picked("tl_one.txt", "{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nB2"));
+        manager.setEdit("tl_one.txt", "a", valueEdit("Mine"));
+        assertNull(changeFile(manager, "tl_one.txt", "tl_two.txt", ""));
+        assertFalse(fileExists("tl_one.txt"));
+        assertFalse(fileExists("tl_one.txt.old"));
+        assertTrue(fileExists("tl_two.txt.old"));
+        assertEquals(Collections.singletonList("tl_two.txt"), names(manager.state().files));
+        assertEquals(
+            Collections.singletonList(SupportTemplatesListEntry.Status.EDITED),
+            statuses(manager.listEntries("tl_two.txt"))
+        );
+        assertEquals("Mine", valueOf(manager, "ka"));
+    }
+
+    @Test
+    public void renameReplacesAnOldCopyAtTheNewName() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(manager, picked("tl_one.txt", "{QUESTION}\nA\n{VALUE}\nB"));
+        importFiles(manager, picked("tl_one.txt", "{QUESTION}\nA\n{VALUE}\nB2"));
+        place("tl_two.txt.old", "{QUESTION}\nX\n{VALUE}\nStale");
+        assertNull(changeFile(manager, "tl_one.txt", "tl_two.txt", ""));
+        assertEquals("B", stored("tl_two.txt.old").questions.get("a").value);
+    }
+
+    @Test
+    public void renameRefusesATakenOrWrongName() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(
+            manager,
+            picked("tl_one.txt", "{QUESTION}\nA\n{VALUE}\nB"),
+            picked("tl_two.txt", "{QUESTION}\nC\n{VALUE}\nD")
+        );
+        final SupportTemplatesFileChangeError taken =
+            problem(SupportTemplatesFileChangeError.Problem.NAME_TAKEN);
+        final SupportTemplatesFileChangeError wrong =
+            problem(SupportTemplatesFileChangeError.Problem.WRONG_NAME);
+        assertEquals(taken, changeFile(manager, "tl_one.txt", "TL_Two.txt", ""));
+        assertEquals(wrong, changeFile(manager, "tl_one.txt", "notes.txt", ""));
+        assertEquals(wrong, changeFile(manager, "tl_one.txt", "tl_a/b.txt", ""));
+        assertEquals(wrong, changeFile(manager, "tl_one.txt", "TL_.TXT", ""));
+        assertEquals(Arrays.asList("tl_one.txt", "tl_two.txt"), names(manager.state().files));
+    }
+
+    @Test
+    public void renameRefusesAFileOnDiskThatDidNotLoad() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(manager, picked("tl_one.txt", "{QUESTION}\nA\n{VALUE}\nB"));
+        place("tl_broken.txt", "no templates here");
+        assertEquals(
+            problem(SupportTemplatesFileChangeError.Problem.NAME_TAKEN),
+            changeFile(manager, "tl_one.txt", "TL_Broken.txt", "")
+        );
+        assertTrue(fileExists("tl_one.txt"));
+    }
+
+    @Test
+    public void aCaseChangeOfTheSameFileIsAllowed() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(manager, picked("tl_one.txt", "{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nB"));
+        manager.setEdit("tl_one.txt", "a", valueEdit("Mine"));
+        assertNull(changeFile(manager, "tl_one.txt", "TL_One.txt", ""));
+        assertEquals(Collections.singletonList("TL_One.txt"), names(manager.state().files));
+        assertEquals("Mine", valueOf(manager, "ka"));
+    }
+
+    @Test
+    public void aMissingFileIsReported() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        reload(manager);
+        assertEquals(
+            problem(SupportTemplatesFileChangeError.Problem.FILE_MISSING),
+            changeFile(manager, "tl_gone.txt", "tl_new.txt", "")
+        );
+    }
+
+    @Test
+    public void aNewUrlIsVerifiedAndItsContentBecomesTheDefault() throws Exception {
+        final String url = "https://example.com/new.txt";
+        responses.put(url, success("{QUESTION}\nA\n{KEYS}\nserverkey\n{VALUE}\nFrom the server"));
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(manager, picked("tl_one.txt", "{QUESTION}\nA\n{KEYS}\nmykey\n{VALUE}\nLocal"));
+        manager.setEdit("tl_one.txt", "a", new SupportTemplateEdit(
+            null, "Edited", Collections.singletonList("extra"), Collections.emptyList(), false
+        ));
+        assertNull(changeFile(manager, "tl_one.txt", "tl_one.txt", " " + url + " "));
+        assertEquals(url, stored("tl_one.txt").url);
+        assertEquals("From the server", stored("tl_one.txt").questions.get("a").value);
+        assertEquals("Local", stored("tl_one.txt.old").questions.get("a").value);
+        assertEquals(url, manager.state().files.get(0).url);
+        assertEquals("From the server", manager.listEntries("tl_one.txt").get(0).original.value);
+        assertEquals("Edited", valueOf(manager, "extra"));
+        assertEquals("Edited", valueOf(manager, "serverkey"));
+        assertNull(valueOf(manager, "mykey"));
+    }
+
+    @Test
+    public void aBrokenUrlChangesNothing() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(manager, picked("tl_one.txt", "{QUESTION}\nA\n{VALUE}\nLocal"));
+        responses.put(
+            "https://example.com/missing.txt", SupportTemplatesFetch.Result.http(404)
+        );
+        responses.put("https://example.com/empty.txt", success("no templates here"));
+        responses.put(
+            "https://example.com/binary.txt",
+            SupportTemplatesFetch.Result.success(new byte[] { (byte) 0xFF, (byte) 0xFE, 0x41 })
+        );
+        assertEquals(
+            SupportTemplatesFileChangeError.fetch(SupportTemplatesFetch.Result.http(404)),
+            changeFile(
+                manager, "tl_one.txt", "tl_renamed.txt", "https://example.com/missing.txt"
+            )
+        );
+        assertEquals(
+            problem(SupportTemplatesFileChangeError.Problem.NO_TEMPLATES),
+            changeFile(manager, "tl_one.txt", "tl_one.txt", "https://example.com/empty.txt")
+        );
+        assertEquals(
+            problem(SupportTemplatesFileChangeError.Problem.NOT_TEXT),
+            changeFile(manager, "tl_one.txt", "tl_one.txt", "https://example.com/binary.txt")
+        );
+        assertEquals(
+            problem(SupportTemplatesFileChangeError.Problem.INVALID_URL),
+            changeFile(manager, "tl_one.txt", "tl_one.txt", "ftp://example.com/x.txt")
+        );
+        assertEquals(Collections.singletonList("tl_one.txt"), names(manager.state().files));
+        assertEquals("", stored("tl_one.txt").url);
+        assertFalse(fileExists("tl_one.txt.old"));
+    }
+
+    @Test
+    public void clearingTheUrlStopsUpdates() throws Exception {
+        final String url = "https://example.com/one.txt";
+        responses.put(url, success("{QUESTION}\nA\n{VALUE}\nServer"));
+        place("tl_one.txt", "{URL}\n" + url + "\n{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nServer");
+        final SupportTemplatesManager manager = makeManager();
+        reload(manager);
+        assertNull(changeFile(manager, "tl_one.txt", "tl_one.txt", ""));
+        assertEquals("", stored("tl_one.txt").url);
+        assertEquals(
+            Collections.singletonList("ka"), stored("tl_one.txt").questions.get("a").originalKeys
+        );
+        assertFalse(manager.state().files.get(0).hasUrl);
+        fetched.clear();
+        reload(manager);
+        assertEquals(Collections.emptyList(), fetched);
+    }
+
+    @Test
+    public void exportHasTheEditsWithoutTheUrlAndParsesBack() throws Exception {
+        final String url = "https://example.com/one.txt";
+        final String text = "{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nB\n{QUESTION}\nC\n{VALUE}\nD";
+        responses.put(url, success(text));
+        place("tl_one.txt", "{URL}\n" + url + "\n" + text);
+        final SupportTemplatesManager manager = makeManager();
+        reload(manager);
+        manager.setEdit("tl_one.txt", "a", new SupportTemplateEdit(
+            null,
+            "First line\n\nThird line  ",
+            Collections.singletonList("kb"),
+            Collections.emptyList(),
+            false
+        ));
+        manager.setEdit("tl_one.txt", "c", SupportTemplateEdit.REMOVAL);
+        reload(manager);
+        final SupportTemplatesFile exported = SupportTemplatesFile.parse(
+            manager.exportText("tl_one.txt").getBytes(StandardCharsets.UTF_8)
+        );
+        assertEquals("", exported.url);
+        assertEquals(Collections.singletonList("a"), new ArrayList<>(exported.questions.keySet()));
+        assertEquals(Arrays.asList("ka", "kb"), exported.questions.get("a").originalKeys);
+        assertEquals("First line\n\nThird line  ", exported.questions.get("a").value);
+    }
+
+    @Test
+    public void exportOfOwnTemplatesKeepsTheirOrder() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        manager.saveOwnTemplate(new SupportOwnTemplate(
+            "2", "Second", Collections.singletonList("two"), "Answer two"
+        ));
+        manager.saveOwnTemplate(new SupportOwnTemplate(
+            "1", "First", Collections.emptyList(), "Answer one"
+        ));
+        reload(manager);
+        assertEquals(
+            "{QUESTION}\nSecond\n{KEYS}\ntwo\n{VALUE}\nAnswer two\n\n"
+                + "{QUESTION}\nFirst\n{VALUE}\nAnswer one\n\n",
+            manager.ownExportText()
+        );
     }
 
     private void place(String name, String text) throws IOException {
