@@ -5768,6 +5768,7 @@ public class MessagesController extends BaseController implements NotificationCe
             return;
         }
         loadingFullUsers.add(user.id);
+        SupportController.getInstance(currentAccount).refreshNoteBesideFullUser(user);
         TLRPC.TL_users_getFullUser req = new TLRPC.TL_users_getFullUser();
         req.id = getInputUser(user);
         long dialogId = user.id;

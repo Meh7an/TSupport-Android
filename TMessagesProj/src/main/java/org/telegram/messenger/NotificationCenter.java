@@ -297,6 +297,7 @@ public class NotificationCenter {
     public static final int supportSettingsDidChange = totalEvents++;
     public static final int supportClaimsDidChange = totalEvents++;
     public static final int supportTemplatesDidChange = totalEvents++;
+    public static final int supportNotesDidChange = totalEvents++;
 
     //global
     public static final int activeAccountChanged = totalEvents++;

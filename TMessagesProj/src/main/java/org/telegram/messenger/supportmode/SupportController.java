@@ -66,6 +66,7 @@ public class SupportController extends BaseController {
     private SupportClaimStore claimStore;
     private SupportClaims claims;
     private SupportTemplateFiles templateFiles;
+    private SupportNotes notes;
     private volatile long resetStartedAt;
     private long doneGuardDialogId;
     private long doneGuardUntil;
@@ -281,6 +282,33 @@ public class SupportController extends BaseController {
                 templateFiles = new SupportTemplateFiles(currentAccount);
             }
             return templateFiles;
+        }
+    }
+
+    public SupportNotes getNotes() {
+        if (!isActive()) {
+            return null;
+        }
+        synchronized (sync) {
+            if (notes == null) {
+                notes = new SupportNotes(currentAccount);
+            }
+            return notes;
+        }
+    }
+
+    public SupportNote noteOf(long userId) {
+        final SupportNotes local = getNotes();
+        return local == null ? null : local.get(userId);
+    }
+
+    public void refreshNoteBesideFullUser(TLRPC.User user) {
+        if (user == null || user.id == getUserConfig().getClientUserId()) {
+            return;
+        }
+        final SupportNotes local = getNotes();
+        if (local != null) {
+            local.refresh(user, null);
         }
     }
 
@@ -683,6 +711,9 @@ public class SupportController extends BaseController {
             if (claims != null) {
                 claims.stop();
             }
+            if (notes != null) {
+                notes.clear();
+            }
             decided = false;
             active = false;
             backgroundTasksStarted = false;
@@ -702,6 +733,7 @@ public class SupportController extends BaseController {
             hiddenChatSweep = null;
             claimStore = null;
             claims = null;
+            notes = null;
             resetStartedAt = 0;
         }
         focusSkip.clear();

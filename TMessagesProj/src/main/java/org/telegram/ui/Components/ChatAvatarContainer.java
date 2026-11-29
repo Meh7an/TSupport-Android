@@ -61,7 +61,9 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Business.BusinessLinksController;
 import org.telegram.ui.BotProfileWidgetActivity;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.supportmode.SupportNoteScreens;
 import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.Stories.StoriesUtilities;
@@ -1260,6 +1262,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     newStatus = LocaleController.formatUserStatus(currentAccount, user, isOnline, allowShorterStatus ? statusMadeShorter : null);
                     useOnlineColor = isOnline[0];
                 }
+                if (SupportNoteScreens.showsTitleWarning(parentFragment, user)) {
+                    newStatus = getString(R.string.SupportNotesCheckInfo);
+                    useOnlineColor = false;
+                }
                 newSubtitle = newStatus;
             } else {
                 newSubtitle = "";
@@ -1547,6 +1553,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             if (parentFragment.getChatMode() == ChatActivity.MODE_SAVED) {
                 NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.savedMessagesDialogsUpdate);
             }
+            if (SupportController.getInstance(currentAccount).isActive()) {
+                NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.supportNotesDidChange);
+            }
             currentConnectionState = ConnectionsManager.getInstance(currentAccount).getConnectionState();
             updateCurrentConnectionState();
         }
@@ -1567,6 +1576,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             if (parentFragment.getChatMode() == ChatActivity.MODE_SAVED) {
                 NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.savedMessagesDialogsUpdate);
             }
+            NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.supportNotesDidChange);
         }
         if (emojiStatusDrawable != null) {
             emojiStatusDrawable.detach();
@@ -1594,6 +1604,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             invalidate();
         } else if (id == NotificationCenter.savedMessagesDialogsUpdate) {
             updateSubtitle(true);
+        } else if (id == NotificationCenter.supportNotesDidChange) {
+            if (parentFragment != null && (Long) args[0] == parentFragment.getDialogId()) {
+                updateSubtitle(true);
+            }
         }
     }
 

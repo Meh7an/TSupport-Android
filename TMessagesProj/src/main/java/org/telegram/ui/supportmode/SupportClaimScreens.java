@@ -34,6 +34,11 @@ public final class SupportClaimScreens {
             .updateOpenChat(token, visible ? profileDialogId(profile) : 0);
     }
 
+    public static int updateNoteEditor(SupportNoteEditActivity editor, int token, boolean visible) {
+        return SupportController.getInstance(editor.getCurrentAccount())
+            .updateOpenChat(token, visible ? noteEditorDialogId(editor) : 0);
+    }
+
     public static String claimKey(int account, long dialogId) {
         final SupportClaimText.Claim claim =
             SupportController.getInstance(account).claimOf(dialogId);
@@ -90,5 +95,19 @@ public final class SupportClaimScreens {
         }
         final long dialogId = chatDialogId((ChatActivity) stack.get(index - 1));
         return dialogId != 0 && dialogId == profile.getDialogId() ? dialogId : 0;
+    }
+
+    private static long noteEditorDialogId(SupportNoteEditActivity editor) {
+        final INavigationLayout layout = editor.getParentLayout();
+        if (layout == null) {
+            return 0;
+        }
+        final List<BaseFragment> stack = layout.getFragmentStack();
+        final int index = stack.indexOf(editor);
+        if (index < 1 || !(stack.get(index - 1) instanceof ProfileActivity)) {
+            return 0;
+        }
+        final long dialogId = profileDialogId((ProfileActivity) stack.get(index - 1));
+        return dialogId != 0 && dialogId == editor.getUserId() ? dialogId : 0;
     }
 }

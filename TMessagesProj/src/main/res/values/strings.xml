@@ -12314,4 +12314,15 @@
     <string name="SupportContactTemplatesMalformed">This contact template is malformed</string>
     <string name="SupportContactTemplatesFinishEditing">Finish editing before sending a contact template</string>
     <string name="SupportContactTemplatesConfirmTitle">Confirmation</string>
+    <string name="SupportNotesPlaceholder">Support information</string>
+    <string name="SupportNotesAddTitle">Add support info</string>
+    <string name="SupportNotesEditTitle">Edit support info</string>
+    <string name="SupportNotesLabel">%1$s, %2$s</string>
+    <string name="SupportNotesCheckInfo">&#x26A0;&#xFE0F; check info</string>
+    <string name="SupportNotesCopied">Support info copied.</string>
+    <string name="SupportNotesLoadError">Could not load the support info</string>
+    <string name="SupportNotesTooLong">The note is too long</string>
+    <string name="SupportNotesDeleteTitle">Delete support info?</string>
+    <string name="SupportNotesDeleteText">This removes the note for all agents.</string>
+    <string name="SupportNotesSaveError">Could not save the note</string>
 </resources>
