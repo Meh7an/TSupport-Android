@@ -45,11 +45,13 @@ public final class SupportTemplatesManager {
         public final String name;
         public final int templateCount;
         public final boolean hasUrl;
+        public final int editCount;
 
-        public FileInfo(String name, int templateCount, boolean hasUrl) {
+        public FileInfo(String name, int templateCount, boolean hasUrl, int editCount) {
             this.name = name;
             this.templateCount = templateCount;
             this.hasUrl = hasUrl;
+            this.editCount = editCount;
         }
 
         @Override
@@ -59,27 +61,38 @@ public final class SupportTemplatesManager {
             }
             final FileInfo info = (FileInfo) other;
             return name.equals(info.name) && templateCount == info.templateCount
-                && hasUrl == info.hasUrl;
+                && hasUrl == info.hasUrl && editCount == info.editCount;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(name, templateCount, hasUrl);
+            return Objects.hash(name, templateCount, hasUrl, editCount);
         }
 
         @Override
         public String toString() {
-            return "FileInfo(" + name + ", " + templateCount + ", " + hasUrl + ")";
+            return "FileInfo(" + name + ", " + templateCount + ", " + hasUrl + ", " + editCount
+                + ")";
         }
     }
 
     public static final class State {
         public final List<FileInfo> files;
+        public final int ownTemplateCount;
+        public final int revision;
         public final boolean isReloading;
         public final List<SupportTemplatesError> errors;
 
-        State(List<FileInfo> files, boolean isReloading, List<SupportTemplatesError> errors) {
+        State(
+            List<FileInfo> files,
+            int ownTemplateCount,
+            int revision,
+            boolean isReloading,
+            List<SupportTemplatesError> errors
+        ) {
             this.files = Collections.unmodifiableList(new ArrayList<>(files));
+            this.ownTemplateCount = ownTemplateCount;
+            this.revision = revision;
             this.isReloading = isReloading;
             this.errors = Collections.unmodifiableList(new ArrayList<>(errors));
         }
@@ -90,13 +103,14 @@ public final class SupportTemplatesManager {
                 return false;
             }
             final State state = (State) other;
-            return files.equals(state.files) && isReloading == state.isReloading
+            return files.equals(state.files) && ownTemplateCount == state.ownTemplateCount
+                && revision == state.revision && isReloading == state.isReloading
                 && errors.equals(state.errors);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(files, isReloading, errors);
+            return Objects.hash(files, ownTemplateCount, revision, isReloading, errors);
         }
     }
 
@@ -124,11 +138,17 @@ public final class SupportTemplatesManager {
     private final Object lock = new Object();
     private SupportTemplates currentTemplates = new SupportTemplates(Collections.emptyMap());
     private State currentState = new State(
-        Collections.emptyList(), false, Collections.emptyList()
+        Collections.emptyList(), 0, 0, false, Collections.emptyList()
     );
+    private Map<String, SupportTemplatesFile> currentFiles = Collections.emptyMap();
+    private Map<String, Map<String, SupportTemplateEdit>> currentEdits = Collections.emptyMap();
+    private List<SupportOwnTemplate> currentOwn = Collections.emptyList();
     private final List<StateListener> listeners = new ArrayList<>();
 
     private Map<String, SupportTemplatesFile> files = new TreeMap<>();
+    private Map<String, Map<String, SupportTemplateEdit>> edits = new TreeMap<>();
+    private final List<SupportOwnTemplate> own = new ArrayList<>();
+    private int revision;
     private final List<SupportTemplatesError> errors = new ArrayList<>();
     private final List<String> updatedFiles = new ArrayList<>();
     private boolean isRunning;
@@ -151,6 +171,7 @@ public final class SupportTemplatesManager {
         this.log = log;
         this.queue = queue;
         this.main = main;
+        queue.execute(this::loadLocal);
     }
 
     public SupportTemplates templates() {
@@ -226,8 +247,171 @@ public final class SupportTemplatesManager {
             file.delete();
             new File(folder, name + OLD_SUFFIX).delete();
             files.remove(name);
+            if (edits.remove(name) != null) {
+                saveEdits();
+            }
             publish();
         });
+    }
+
+    public List<SupportTemplatesListEntry> listEntries(String fileName) {
+        final SupportTemplatesFile file;
+        final Map<String, SupportTemplateEdit> fileEdits;
+        synchronized (lock) {
+            file = currentFiles.get(fileName);
+            fileEdits = currentEdits.get(fileName);
+        }
+        if (file == null) {
+            return Collections.emptyList();
+        }
+        return SupportTemplatesEdits.listEntries(
+            file, fileEdits != null ? fileEdits : Collections.emptyMap()
+        );
+    }
+
+    public List<SupportTemplatesListEntry> ownEntries() {
+        synchronized (lock) {
+            return SupportTemplatesEdits.ownEntries(currentOwn);
+        }
+    }
+
+    public SupportOwnTemplate ownTemplate(String id) {
+        synchronized (lock) {
+            for (SupportOwnTemplate template : currentOwn) {
+                if (template.id.equals(id)) {
+                    return template;
+                }
+            }
+            return null;
+        }
+    }
+
+    public void setEdit(String fileName, String id, SupportTemplateEdit edit) {
+        whenIdle(() -> {
+            final Map<String, SupportTemplateEdit> fileEdits = edits.containsKey(fileName)
+                ? new TreeMap<>(edits.get(fileName))
+                : new TreeMap<>();
+            final SupportTemplatesFile file = files.get(fileName);
+            if (edit != null && file != null && file.questions.containsKey(id) && !edit.isEmpty()) {
+                fileEdits.put(id, edit);
+            } else {
+                fileEdits.remove(id);
+            }
+            if (fileEdits.isEmpty()) {
+                edits.remove(fileName);
+            } else {
+                edits.put(fileName, fileEdits);
+            }
+            saveEdits();
+            publish();
+        });
+    }
+
+    public void restoreDefaults(String fileName) {
+        whenIdle(() -> {
+            edits.remove(fileName);
+            saveEdits();
+            publish();
+        });
+    }
+
+    public void saveOwnTemplate(SupportOwnTemplate template) {
+        whenIdle(() -> {
+            int index = -1;
+            for (int i = 0; i < own.size(); i++) {
+                if (own.get(i).id.equals(template.id)) {
+                    index = i;
+                    break;
+                }
+            }
+            if (index >= 0) {
+                own.set(index, template);
+            } else {
+                own.add(template);
+            }
+            saveOwn();
+            publish();
+        });
+    }
+
+    public void removeOwnTemplate(String id) {
+        whenIdle(() -> {
+            own.removeIf(template -> template.id.equals(id));
+            saveOwn();
+            publish();
+        });
+    }
+
+    private void loadLocal() {
+        final byte[] editsData = readLocal(SupportTemplatesLocal.EDITS_FILE_NAME);
+        if (editsData != null) {
+            try {
+                edits = SupportTemplatesLocal.decodeEdits(editsData);
+            } catch (RuntimeException e) {
+                log.log("could not read " + SupportTemplatesLocal.EDITS_FILE_NAME);
+            }
+        }
+        final byte[] ownData = readLocal(SupportTemplatesLocal.OWN_FILE_NAME);
+        if (ownData != null) {
+            try {
+                own.addAll(SupportTemplatesLocal.decodeOwn(ownData));
+            } catch (RuntimeException e) {
+                log.log("could not read " + SupportTemplatesLocal.OWN_FILE_NAME);
+            }
+        }
+    }
+
+    private byte[] readLocal(String name) {
+        final File file = new File(folder, name);
+        if (!file.isFile()) {
+            return null;
+        }
+        try (InputStream input = new FileInputStream(file)) {
+            return SupportTemplatesLoad.readCapped(input);
+        } catch (IOException e) {
+            log.log("could not read " + name);
+            return null;
+        }
+    }
+
+    private void saveLocal(String name, byte[] data) {
+        final File file = new File(folder, name);
+        try {
+            if (data == null) {
+                if (file.exists() && !file.delete()) {
+                    throw new IOException("cannot delete " + file);
+                }
+                return;
+            }
+            if (!folder.isDirectory() && !folder.mkdirs()) {
+                throw new IOException("cannot create " + folder);
+            }
+            final File temporary = new File(folder, name + TEMPORARY_SUFFIX);
+            try (OutputStream output = new FileOutputStream(temporary)) {
+                output.write(data);
+                output.flush();
+            }
+            if (!temporary.renameTo(file)) {
+                temporary.delete();
+                throw new IOException("cannot write " + file);
+            }
+        } catch (IOException e) {
+            log.log("could not save " + name);
+        }
+    }
+
+    private void saveEdits() {
+        saveLocal(
+            SupportTemplatesLocal.EDITS_FILE_NAME,
+            edits.isEmpty() ? null : SupportTemplatesLocal.encodeEdits(edits)
+        );
+    }
+
+    private void saveOwn() {
+        saveLocal(
+            SupportTemplatesLocal.OWN_FILE_NAME,
+            own.isEmpty() ? null : SupportTemplatesLocal.encodeOwn(own)
+        );
     }
 
     public void close(boolean deleteFiles) {
@@ -460,19 +644,32 @@ public final class SupportTemplatesManager {
     }
 
     private void publish() {
+        final Map<String, SupportTemplatesFile> effective = new TreeMap<>();
         final List<FileInfo> infos = new ArrayList<>();
         for (Map.Entry<String, SupportTemplatesFile> entry : files.entrySet()) {
+            final Map<String, SupportTemplateEdit> fileEdits = edits.get(entry.getKey());
+            effective.put(entry.getKey(), fileEdits == null
+                ? entry.getValue()
+                : SupportTemplatesEdits.applying(entry.getValue(), fileEdits));
             infos.add(new FileInfo(
                 entry.getKey(),
                 entry.getValue().questions.size(),
-                !entry.getValue().url.isEmpty()
+                !entry.getValue().url.isEmpty(),
+                SupportTemplatesEdits.editCount(entry.getValue(), fileEdits)
             ));
         }
-        final State state = new State(infos, isRunning, errors);
+        if (!own.isEmpty()) {
+            effective.put(SupportTemplatesEdits.OWN_FILE_NAME, SupportTemplatesEdits.ownFile(own));
+        }
+        revision++;
+        final State state = new State(infos, own.size(), revision, isRunning, errors);
         final List<StateListener> callbacks;
         final boolean changed;
         synchronized (lock) {
-            currentTemplates = new SupportTemplates(files);
+            currentTemplates = new SupportTemplates(effective);
+            currentFiles = Collections.unmodifiableMap(new TreeMap<>(files));
+            currentEdits = copied(edits);
+            currentOwn = Collections.unmodifiableList(new ArrayList<>(own));
             changed = !currentState.equals(state);
             currentState = state;
             callbacks = new ArrayList<>(listeners);
@@ -484,5 +681,17 @@ public final class SupportTemplatesManager {
                 }
             });
         }
+    }
+
+    private static Map<String, Map<String, SupportTemplateEdit>> copied(
+        Map<String, Map<String, SupportTemplateEdit>> edits
+    ) {
+        final Map<String, Map<String, SupportTemplateEdit>> result = new TreeMap<>();
+        for (Map.Entry<String, Map<String, SupportTemplateEdit>> entry : edits.entrySet()) {
+            result.put(
+                entry.getKey(), Collections.unmodifiableMap(new TreeMap<>(entry.getValue()))
+            );
+        }
+        return Collections.unmodifiableMap(result);
     }
 }

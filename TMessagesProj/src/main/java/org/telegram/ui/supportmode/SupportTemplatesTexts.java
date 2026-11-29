@@ -27,12 +27,32 @@ final class SupportTemplatesTexts {
     }
 
     static String fileInfo(SupportTemplatesManager.FileInfo file) {
-        final String templates =
-            formatPluralString("SupportTemplatesFileTemplates", file.templateCount);
-        if (!file.hasUrl) {
-            return templates;
+        final String templates = templateCount(file.templateCount);
+        if (file.editCount == 0) {
+            return file.hasUrl
+                ? formatString(R.string.SupportTemplatesFileInfoUrl, templates)
+                : templates;
         }
-        return formatString(R.string.SupportTemplatesFileInfoUrl, templates);
+        final String edited = formatPluralString("SupportTemplatesFileEdited", file.editCount);
+        return formatString(file.hasUrl
+            ? R.string.SupportTemplatesFileInfoEditedUrl
+            : R.string.SupportTemplatesFileInfoEdited, templates, edited);
+    }
+
+    static String templateCount(int count) {
+        return formatPluralString("SupportTemplatesFileTemplates", count);
+    }
+
+    static String listInfo(int templateCount, int editCount) {
+        final String templates = templateCount(templateCount);
+        if (editCount == 0) {
+            return formatString(R.string.SupportTemplatesListInfo, templates);
+        }
+        return formatString(
+            R.string.SupportTemplatesListInfoEdited,
+            templates,
+            formatPluralString("SupportTemplatesFileEdited", editCount)
+        );
     }
 
     static String footer(List<SupportTemplatesError> errors) {

@@ -38,6 +38,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public class SupportTemplatesManagerTest {
 
     private static final String MAIN_URL = "https://example.com/tl_main.txt";
+    private static final String TWO_TEMPLATES =
+        "{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nB\n{QUESTION}\nC\n{KEYS}\nkc\n{VALUE}\nD";
     private static final long WAIT_SECONDS = 10;
 
     @Rule
@@ -176,7 +178,9 @@ public class SupportTemplatesManagerTest {
         );
         assertEquals(Collections.emptyList(), result.errors);
         assertEquals(
-            Collections.singletonList(new SupportTemplatesManager.FileInfo("TL_one.TXT", 1, false)),
+            Collections.singletonList(
+                new SupportTemplatesManager.FileInfo("TL_one.TXT", 1, false, 0)
+            ),
             manager.state().files
         );
         assertEquals("B", valueOf(manager, "key"));
@@ -372,6 +376,281 @@ public class SupportTemplatesManagerTest {
         queue.execute(done::countDown);
         assertTrue(done.await(WAIT_SECONDS, TimeUnit.SECONDS));
         assertFalse(folder.exists());
+    }
+
+    @Test
+    public void editOverridesTheFileAndSurvivesARelaunch() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(
+            manager, picked("tl_one.txt", "{QUESTION}\nHello\n{KEYS}\nhi\n{VALUE}\nOld answer")
+        );
+        manager.setEdit("tl_one.txt", "hello", new SupportTemplateEdit(
+            null, "New answer\n", Collections.singletonList("hey"),
+            Collections.singletonList("hi"), false
+        ));
+        reload(manager);
+        assertNull(valueOf(manager, "hi"));
+        assertEquals("New answer", valueOf(manager, "hey"));
+        assertEquals(1, manager.state().files.get(0).editCount);
+        assertEquals(
+            Collections.singletonList(SupportTemplatesListEntry.Status.EDITED),
+            statuses(manager.listEntries("tl_one.txt"))
+        );
+        assertEquals("Old answer", stored("tl_one.txt").questions.get("hello").value);
+
+        final SupportTemplatesManager relaunched = makeManager();
+        reload(relaunched);
+        assertEquals("New answer", valueOf(relaunched, "hey"));
+    }
+
+    @Test
+    public void anEditEqualToTheFileIsDroppedAndRestoreDefaultsDropsAll() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(manager, picked("tl_one.txt", TWO_TEMPLATES));
+        final SupportTemplatesQuestion original = SupportTemplatesEdits.question(
+            "A", Collections.singletonList("ka"), "B"
+        );
+        manager.setEdit("tl_one.txt", "a", SupportTemplateEdit.of(
+            original, "A", Collections.singletonList("ka"), "B"
+        ));
+        manager.setEdit("tl_one.txt", "c", SupportTemplateEdit.REMOVAL);
+        reload(manager);
+        assertEquals(1, manager.state().files.get(0).editCount);
+        assertNull(valueOf(manager, "kc"));
+        assertEquals(
+            Arrays.asList(
+                SupportTemplatesListEntry.Status.REMOVED, SupportTemplatesListEntry.Status.ORIGINAL
+            ),
+            statuses(manager.listEntries("tl_one.txt"))
+        );
+
+        manager.restoreDefaults("tl_one.txt");
+        reload(manager);
+        assertEquals(0, manager.state().files.get(0).editCount);
+        assertEquals("D", valueOf(manager, "kc"));
+        assertFalse(fileExists(SupportTemplatesLocal.EDITS_FILE_NAME));
+    }
+
+    @Test
+    public void editSurvivesAUrlUpdate() throws Exception {
+        final String url = "https://example.com/one.txt";
+        responses.put(url, success("{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nServer two"));
+        final SupportTemplatesManager manager = makeManager();
+        place("tl_one.txt", "{URL}\n" + url + "\n{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nServer one");
+        reload(manager);
+        manager.setEdit("tl_one.txt", "a", valueEdit("Mine"));
+        reload(manager);
+        assertEquals("Server two", stored("tl_one.txt").questions.get("a").value);
+        assertEquals("Mine", valueOf(manager, "ka"));
+        assertEquals("Server two", manager.listEntries("tl_one.txt").get(0).original.value);
+    }
+
+    @Test
+    public void removingAFileDropsItsEdits() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(manager, picked("tl_one.txt", "{QUESTION}\nA\n{VALUE}\nB"));
+        manager.setEdit("tl_one.txt", "a", valueEdit("C"));
+        manager.removeFile("tl_one.txt");
+        importFiles(manager, picked("tl_one.txt", "{QUESTION}\nA\n{VALUE}\nB"));
+        assertEquals(
+            Collections.singletonList(SupportTemplatesListEntry.Status.ORIGINAL),
+            statuses(manager.listEntries("tl_one.txt"))
+        );
+    }
+
+    @Test
+    public void ownTemplatesExpandAndAreListedInOrder() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        manager.saveOwnTemplate(new SupportOwnTemplate(
+            "2", "Second", Collections.singletonList(" two "), "Answer two"
+        ));
+        manager.saveOwnTemplate(new SupportOwnTemplate(
+            "1", "First", Collections.singletonList("one"), "Answer one"
+        ));
+        reload(manager);
+        assertEquals("Answer two", valueOf(manager, "two"));
+        assertEquals(Arrays.asList("2", "1"), ids(manager.ownEntries()));
+        assertEquals(2, manager.state().ownTemplateCount);
+        assertEquals(Collections.emptyList(), manager.state().files);
+
+        manager.saveOwnTemplate(new SupportOwnTemplate(
+            "2", "Second", Collections.singletonList("two"), "Changed"
+        ));
+        manager.removeOwnTemplate("1");
+        reload(manager);
+        assertEquals("Changed", valueOf(manager, "two"));
+        assertNull(valueOf(manager, "one"));
+
+        final SupportTemplatesManager relaunched = makeManager();
+        reload(relaunched);
+        final List<String> values = new ArrayList<>();
+        for (SupportTemplatesListEntry entry : relaunched.ownEntries()) {
+            values.add(entry.template.value);
+        }
+        assertEquals(Collections.singletonList("Changed"), values);
+    }
+
+    @Test
+    public void anEditOfAVanishedQuestionWaitsForItsReturn() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        place("tl_one.txt", TWO_TEMPLATES);
+        reload(manager);
+        manager.setEdit("tl_one.txt", "a", valueEdit("Mine"));
+        reload(manager);
+        assertEquals(1, manager.state().files.get(0).editCount);
+
+        place("tl_one.txt", "{QUESTION}\nC\n{KEYS}\nkc\n{VALUE}\nD");
+        reload(manager);
+        assertEquals(0, manager.state().files.get(0).editCount);
+        assertNull(valueOf(manager, "ka"));
+        assertEquals(
+            Collections.singletonList(SupportTemplatesListEntry.Status.ORIGINAL),
+            statuses(manager.listEntries("tl_one.txt"))
+        );
+        assertTrue(fileExists(SupportTemplatesLocal.EDITS_FILE_NAME));
+
+        place("tl_one.txt", "{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nB2");
+        reload(manager);
+        assertEquals(1, manager.state().files.get(0).editCount);
+        assertEquals("Mine", valueOf(manager, "ka"));
+        assertEquals("B2", manager.listEntries("tl_one.txt").get(0).original.value);
+    }
+
+    @Test
+    public void editsOfAFileGoneFromTheFolderStayUnderItsName() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        place("tl_one.txt", "{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nB");
+        reload(manager);
+        manager.setEdit("tl_one.txt", "a", valueEdit("Mine"));
+        reload(manager);
+
+        assertTrue(new File(folder, "tl_one.txt").renameTo(new File(folder, "tl_two.txt")));
+        reload(manager);
+        assertEquals(Collections.singletonList("tl_two.txt"), names(manager.state().files));
+        assertEquals(0, manager.state().files.get(0).editCount);
+        assertEquals("B", valueOf(manager, "ka"));
+        assertTrue(fileExists(SupportTemplatesLocal.EDITS_FILE_NAME));
+
+        assertTrue(new File(folder, "tl_two.txt").renameTo(new File(folder, "tl_one.txt")));
+        reload(manager);
+        assertEquals(1, manager.state().files.get(0).editCount);
+        assertEquals("Mine", valueOf(manager, "ka"));
+    }
+
+    @Test
+    public void aKeyOrTitleEditStillGetsAnswerUpdates() throws Exception {
+        final String url = "https://example.com/one.txt";
+        final String text = "{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nOld A\n{QUESTION}\nC\n{KEYS}\nkc\n"
+            + "{VALUE}\nOld C";
+        responses.put(url, success(text));
+        place("tl_one.txt", "{URL}\n" + url + "\n" + text);
+        final SupportTemplatesManager manager = makeManager();
+        reload(manager);
+        final SupportTemplatesQuestion a = entry(manager.listEntries("tl_one.txt"), "a").original;
+        final SupportTemplatesQuestion c = entry(manager.listEntries("tl_one.txt"), "c").original;
+        manager.setEdit("tl_one.txt", "a", SupportTemplateEdit.of(
+            a, "A", Arrays.asList("ka", "mine"), "Old A"
+        ));
+        manager.setEdit("tl_one.txt", "c", SupportTemplateEdit.of(
+            c, "Renamed C", Collections.singletonList("kc"), "Old C"
+        ));
+        responses.put(url, success(
+            "{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nNew A\n{QUESTION}\nC\n{KEYS}\nkc\n{VALUE}\nNew C"
+        ));
+        reload(manager);
+        assertEquals("New A", valueOf(manager, "mine"));
+        assertEquals("New A", valueOf(manager, "ka"));
+        assertEquals("Renamed C", manager.templates().matchExact("kc").question.question);
+        assertEquals("New C", valueOf(manager, "kc"));
+    }
+
+    @Test
+    public void aRemovedKeyStaysRemovedAndOtherKeysStay() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(manager, picked("tl_one.txt", "{QUESTION}\nA\n{KEYS}\nka\nkb\n{VALUE}\nB"));
+        final SupportTemplatesQuestion original = manager.listEntries("tl_one.txt").get(0).original;
+        manager.setEdit("tl_one.txt", "a", SupportTemplateEdit.of(
+            original, "A", Arrays.asList("kb", "kc"), "B"
+        ));
+        importFiles(
+            manager, picked("tl_one.txt", "{QUESTION}\nA\n{KEYS}\nka\nkb\nkd\n{VALUE}\nB2")
+        );
+        assertNull(valueOf(manager, "ka"));
+        assertEquals(
+            Arrays.asList("kb", "kd", "kc"),
+            manager.listEntries("tl_one.txt").get(0).template.originalKeys
+        );
+        assertEquals("B2", valueOf(manager, "kd"));
+    }
+
+    @Test
+    public void editedTemplatesAreListedFirstAndRestoreTakesThemBack() throws Exception {
+        final SupportTemplatesManager manager = makeManager();
+        importFiles(manager, picked(
+            "tl_one.txt",
+            "{QUESTION}\nA\n{VALUE}\n1\n{QUESTION}\nB\n{VALUE}\n2\n{QUESTION}\nC\n{VALUE}\n3"
+        ));
+        manager.setEdit("tl_one.txt", "c", valueEdit("edited"));
+        manager.setEdit("tl_one.txt", "b", SupportTemplateEdit.REMOVAL);
+        reload(manager);
+        assertEquals(Arrays.asList("b", "c", "a"), ids(manager.listEntries("tl_one.txt")));
+        manager.setEdit("tl_one.txt", "c", null);
+        reload(manager);
+        assertEquals(Arrays.asList("b", "a", "c"), ids(manager.listEntries("tl_one.txt")));
+        manager.restoreDefaults("tl_one.txt");
+        reload(manager);
+        assertEquals(Arrays.asList("a", "b", "c"), ids(manager.listEntries("tl_one.txt")));
+    }
+
+    @Test
+    public void aCorruptEditsFileIsIgnored() throws Exception {
+        place("tl_one.txt", "{QUESTION}\nA\n{KEYS}\nka\n{VALUE}\nB");
+        place(SupportTemplatesLocal.EDITS_FILE_NAME, "{\"tl_one.txt\": [1]}");
+        final SupportTemplatesManager manager = makeManager();
+        reload(manager);
+        assertEquals("B", valueOf(manager, "ka"));
+        assertEquals(0, manager.state().files.get(0).editCount);
+    }
+
+    private void place(String name, String text) throws IOException {
+        assertTrue(folder.isDirectory() || folder.mkdirs());
+        Files.write(new File(folder, name).toPath(), text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static SupportTemplateEdit valueEdit(String value) {
+        return new SupportTemplateEdit(
+            null, value, Collections.emptyList(), Collections.emptyList(), false
+        );
+    }
+
+    private static SupportTemplatesListEntry entry(
+        List<SupportTemplatesListEntry> entries,
+        String id
+    ) {
+        for (SupportTemplatesListEntry entry : entries) {
+            if (entry.id.equals(id)) {
+                return entry;
+            }
+        }
+        throw new AssertionError("no entry " + id);
+    }
+
+    private static List<SupportTemplatesListEntry.Status> statuses(
+        List<SupportTemplatesListEntry> entries
+    ) {
+        final List<SupportTemplatesListEntry.Status> result = new ArrayList<>();
+        for (SupportTemplatesListEntry entry : entries) {
+            result.add(entry.status);
+        }
+        return result;
+    }
+
+    private static List<String> ids(List<SupportTemplatesListEntry> entries) {
+        final List<String> result = new ArrayList<>();
+        for (SupportTemplatesListEntry entry : entries) {
+            result.add(entry.id);
+        }
+        return result;
     }
 
     private static SupportTemplatesFetch.Result success(String text) {

@@ -75,6 +75,34 @@ public final class SupportTemplateFiles extends BaseController {
         manager.removeFile(name);
     }
 
+    public List<SupportTemplatesListEntry> listEntries(String fileName) {
+        return manager.listEntries(fileName);
+    }
+
+    public List<SupportTemplatesListEntry> ownEntries() {
+        return manager.ownEntries();
+    }
+
+    public SupportOwnTemplate ownTemplate(String id) {
+        return manager.ownTemplate(id);
+    }
+
+    public void setEdit(String fileName, String id, SupportTemplateEdit edit) {
+        manager.setEdit(fileName, id, edit);
+    }
+
+    public void restoreDefaults(String fileName) {
+        manager.restoreDefaults(fileName);
+    }
+
+    public void saveOwnTemplate(SupportOwnTemplate template) {
+        manager.saveOwnTemplate(template);
+    }
+
+    public void removeOwnTemplate(String id) {
+        manager.removeOwnTemplate(id);
+    }
+
     void close(boolean deleteFiles) {
         manager.close(deleteFiles);
     }

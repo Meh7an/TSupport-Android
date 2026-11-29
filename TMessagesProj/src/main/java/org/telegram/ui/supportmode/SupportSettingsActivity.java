@@ -43,6 +43,7 @@ public class SupportSettingsActivity extends UniversalFragment
     public static final int ID_TEMPLATES_AUTOCOMPLETE = 9;
     public static final int ID_TEMPLATES_IMPORT = 10;
     public static final int ID_TEMPLATES_RELOAD = 11;
+    private static final int ID_TEMPLATES_OWN = 12;
     private static final int ID_PERIOD_FIRST = 100;
     private static final int ID_SWITCH_FIRST = 200;
     private static final int ID_TEMPLATE_FILE_FIRST = 1000;
@@ -182,6 +183,11 @@ public class SupportSettingsActivity extends UniversalFragment
             ID_TEMPLATES_AUTOCOMPLETE, getString(R.string.SupportTemplatesAutocomplete)
         ).setChecked(settings.isTemplatesAutocomplete()));
         items.add(UItem.asButton(
+            ID_TEMPLATES_OWN,
+            getString(R.string.SupportTemplatesMyTemplates),
+            state.ownTemplateCount == 0 ? "" : String.valueOf(state.ownTemplateCount)
+        ));
+        items.add(UItem.asButton(
             ID_TEMPLATES_IMPORT, getString(R.string.SupportTemplatesImport)
         ).accent());
         final int reloadTitle = state.isReloading
@@ -252,6 +258,13 @@ public class SupportSettingsActivity extends UniversalFragment
             pickTemplateFiles();
         } else if (item.id == ID_TEMPLATES_RELOAD) {
             reloadTemplates();
+        } else if (item.id == ID_TEMPLATES_OWN) {
+            presentFragment(SupportTemplatesListActivity.forOwn());
+        } else if (item.id >= ID_TEMPLATE_FILE_FIRST
+            && item.id - ID_TEMPLATE_FILE_FIRST < templateFileNames.size()) {
+            presentFragment(SupportTemplatesListActivity.forFile(
+                templateFileNames.get(item.id - ID_TEMPLATE_FILE_FIRST)
+            ));
         } else if (item.id == ID_LOAD_MORE) {
             final SupportChatPeriod.State state = getSupport().storedChatsState();
             if (state.isHeld()) {
