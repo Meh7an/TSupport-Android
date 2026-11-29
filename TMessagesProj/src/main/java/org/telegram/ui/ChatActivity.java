@@ -203,8 +203,11 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.camera.CameraView;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.supportmode.SupportChatReads;
+import org.telegram.messenger.supportmode.SupportTrailingTags;
 import org.telegram.ui.supportmode.SupportChatDivider;
 import org.telegram.ui.supportmode.SupportChatSwitcher;
+import org.telegram.ui.supportmode.SupportChatTags;
+import org.telegram.ui.supportmode.SupportTagsRow;
 import org.telegram.ui.supportmode.SupportClaimScreens;
 import org.telegram.ui.supportmode.SupportHashtagResultsMenu;
 import org.telegram.ui.supportmode.SupportTemplatesComposer;
@@ -978,6 +981,7 @@ public class ChatActivity extends BaseFragment implements
     private SupportChatSwitcher supportSwitcher;
     private boolean supportKeepsKeyboard;
     private SupportChatDivider supportDivider;
+    private SupportChatTags supportTags;
     private int migrated_to;
     private boolean firstMessagesLoaded;
     private boolean clearOnLoad;
@@ -2950,6 +2954,7 @@ public class ChatActivity extends BaseFragment implements
         supportReads = getAccountInstance().getSupportController().createChatReads(dialog_id, chatMode);
         supportSwitcher = SupportChatSwitcher.create(this);
         supportDivider = SupportChatDivider.create(this);
+        supportTags = SupportChatTags.create(this);
 
         if (chatMode != MODE_SCHEDULED) {
             if (threadMessageId == 0) {
@@ -3469,6 +3474,9 @@ public class ChatActivity extends BaseFragment implements
         supportClaimToken = SupportClaimScreens.updateChat(this, supportClaimToken, false);
         if (supportSwitcher != null) {
             supportSwitcher.onPause();
+        }
+        if (supportTags != null) {
+            supportTags.release();
         }
         if (messageMetricsView != null) {
             messageMetricsView.finish();
@@ -30694,6 +30702,21 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private void relayoutSupportTags() {
+        boolean updated = false;
+        for (int i = 0; i < messages.size(); ++i) {
+            final MessageObject messageObject = messages.get(i);
+            if (SupportTrailingTags.relayout(messageObject)) {
+                messageObject.forceUpdate = true;
+                updated = true;
+            }
+        }
+        if (updated && chatAdapter != null) {
+            saveGeneralScroll();
+            chatAdapter.notifyDataSetChanged(true);
+        }
+    }
+
     public void updateTopPanel(boolean animated) {
         checkLinksHidden();
         if (chatMode != 0 && chatMode != MODE_SUGGESTIONS || topPanelLayout == null) {
@@ -31527,6 +31550,9 @@ public class ChatActivity extends BaseFragment implements
         supportClaimToken = SupportClaimScreens.updateChat(this, supportClaimToken, true);
         if (supportSwitcher != null) {
             supportSwitcher.onResume();
+        }
+        if (supportTags != null && supportTags.settingsChanged()) {
+            relayoutSupportTags();
         }
         getMessagesController().setLastVisibleDialogId(dialog_id, chatMode == MODE_SCHEDULED, true);
         if (scrollToTopOnResume) {
@@ -36132,6 +36158,12 @@ public class ChatActivity extends BaseFragment implements
                 }, getResourceProvider(), AlertsCreator.SUGGEST_DATE_PICKER_MODE_EDIT).show(), AmountUtils.Amount.of(suggestedPost != null ? suggestedPost.price : null), !ChatObject.canManageMonoForum(currentAccount, getDialogId()));
                 break;
             }
+            case SupportChatTags.OPTION_COPY_TAGS: {
+                if (supportTags != null) {
+                    supportTags.copyTags(selectedObject, selectedObjectGroup);
+                }
+                break;
+            }
         }
         selectedObject = null;
         selectedObjectGroup = null;
@@ -36676,6 +36708,9 @@ public class ChatActivity extends BaseFragment implements
     private void updateVisibleRows(boolean suppressUpdateMessageObject) {
         if (chatListView == null) {
             return;
+        }
+        if (supportTags != null && supportTags.holdChanged(searchItemVisible && getMediaDataController().getLastSearchQuery() != null)) {
+            relayoutSupportTags();
         }
         int lastVisibleItem = RecyclerView.NO_POSITION;
         int top = 0;
@@ -38787,6 +38822,9 @@ public class ChatActivity extends BaseFragment implements
                 messages = filteredMessages;
             } else {
                 messages = ChatActivity.this.messages;
+            }
+            if (supportTags != null) {
+                supportTags.onRows(messages, unreadMessageObject, endReached[0] && (mergeDialogId == 0 || endReached[1]), forwardEndReached[0] && (mergeDialogId == 0 || forwardEndReached[1]));
             }
             if (chatMode == MODE_SAVED && isInsideContainer) {
                 hintRow = rowCount++;
@@ -42556,6 +42594,13 @@ public class ChatActivity extends BaseFragment implements
         public void didPressUrl(ChatMessageCell cell, final CharacterStyle url, boolean longPress) {
             if (!longPress && messageMetricsView != null) messageMetricsView.feedLink(cell.getMessageObject(), feedUrl(url));
             didPressMessageUrl(url, longPress, cell.getMessageObject(), cell);
+        }
+
+        @Override
+        public void didPressSupportTag(ChatMessageCell cell, SupportTagsRow row, int pill, boolean longPress) {
+            if (supportTags != null) {
+                supportTags.onPress(cell, row, pill, longPress);
+            }
         }
 
         @Override
@@ -47997,6 +48042,9 @@ public class ChatActivity extends BaseFragment implements
             items.add(getString(R.string.WelcomeMessageRevert));
             options.add(OPTION_WELCOME_REVERT);
             icons.add(R.drawable.outline_revert_24);
+        }
+        if (supportTags != null) {
+            supportTags.addCopyItem(selectedObject, selectedObjectGroup, icons, items, options);
         }
     }
 

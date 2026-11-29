@@ -44,6 +44,7 @@ import org.telegram.messenger.RichMessageLayout;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Components.MediaActionDrawable;
+import org.telegram.ui.supportmode.SupportTagsRow;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -57,6 +58,7 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
         this.cell = cell;
     }
 
+    public static final int SUPPORT_TAGS_START = 7000;
     public static final int RICH_MEDIA_START = 6000;
     public static final int PROFILE = 5000;
     public static final int LINK_IDS_START = 2000;
@@ -460,6 +462,9 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
                     }
                 }
             }
+            for (int t = 0, count = supportTagsCount(); t < count; t++) {
+                info.addChild(cell, SUPPORT_TAGS_START + t);
+            }
             i = 0;
             for (BotButton button : cell.botButtons) {
                 info.addChild(cell, BOT_BUTTONS_START + i);
@@ -547,6 +552,26 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
                 info.setLongClickable(true);
                 info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
                 info.addAction(AccessibilityNodeInfo.ACTION_LONG_CLICK);
+            } else if (virtualViewId >= SUPPORT_TAGS_START) {
+                final int[] pill = {0};
+                final SupportTagsRow row = supportTagsRow(virtualViewId, pill);
+                if (row == null) {
+                    return null;
+                }
+                info.setText(row.accessibilityLabel(pill[0]));
+                row.pillBounds(pill[0], rect);
+                info.setBoundsInParent(rect);
+                cell.accessibilityVirtualViewBounds.put(virtualViewId, new Rect(rect));
+                rect.offset(pos[0], pos[1]);
+                info.setBoundsInScreen(rect);
+                info.setClassName("android.widget.Button");
+                info.setEnabled(true);
+                info.setClickable(true);
+                info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
+                if (!row.isToggle(pill[0])) {
+                    info.setLongClickable(true);
+                    info.addAction(AccessibilityNodeInfo.ACTION_LONG_CLICK);
+                }
             } else if (virtualViewId >= RICH_MEDIA_START) {
                 final int[] localElement = {0};
                 final RichMessageLayout.RichBlock block = resolveRichElement(virtualViewId, localElement);
@@ -909,6 +934,8 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
                     if (cell.delegate != null) {
                         cell.delegate.didPressUserAvatar(cell, cell.currentUser, 0, 0, false);
                     }
+                } else if (virtualViewId >= SUPPORT_TAGS_START) {
+                    pressSupportTag(virtualViewId, false);
                 } else if (virtualViewId >= RICH_MEDIA_START) {
                     final int[] localElement = {0};
                     final RichMessageLayout.RichBlock block = resolveRichElement(virtualViewId, localElement);
@@ -1005,6 +1032,8 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
                 } else if (virtualViewId == TRANSCRIBE && cell.transcribeButton != null) {
                     cell.transcribeButton.onTap();
                 }
+            } else if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK && virtualViewId >= SUPPORT_TAGS_START) {
+                pressSupportTag(virtualViewId, true);
             } else if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) {
                 ClickableSpan link = getLinkById(virtualViewId, virtualViewId >= LINK_CAPTION_IDS_START);
                 if (link != null && cell.delegate != null) {
@@ -1014,6 +1043,40 @@ class ChatMessageAccessibilityNodeProvider extends AccessibilityNodeProvider {
             }
         }
         return true;
+    }
+
+    private int supportTagsCount() {
+        final SupportTagsRow textRow = cell.currentMessageObject == null ? null : cell.currentMessageObject.supportTagsRow;
+        final SupportTagsRow captionRow = cell.captionLayout == null ? null : cell.captionLayout.supportTagsRow;
+        return (textRow == null ? 0 : textRow.pillCount()) + (captionRow == null ? 0 : captionRow.pillCount());
+    }
+
+    private SupportTagsRow supportTagsRow(int virtualViewId, int[] pill) {
+        int index = virtualViewId - SUPPORT_TAGS_START;
+        final SupportTagsRow textRow = cell.currentMessageObject == null ? null : cell.currentMessageObject.supportTagsRow;
+        if (textRow != null) {
+            if (index < textRow.pillCount()) {
+                pill[0] = index;
+                return textRow;
+            }
+            index -= textRow.pillCount();
+        }
+        final SupportTagsRow captionRow = cell.captionLayout == null ? null : cell.captionLayout.supportTagsRow;
+        if (captionRow != null && index < captionRow.pillCount()) {
+            pill[0] = index;
+            return captionRow;
+        }
+        return null;
+    }
+
+    private void pressSupportTag(int virtualViewId, boolean longPress) {
+        final int[] pill = {0};
+        final SupportTagsRow row = supportTagsRow(virtualViewId, pill);
+        if (row == null || cell.delegate == null || longPress && row.isToggle(pill[0])) {
+            return;
+        }
+        cell.delegate.didPressSupportTag(cell, row, pill[0], longPress);
+        cell.sendAccessibilityEventForVirtualView(virtualViewId, longPress ? AccessibilityEvent.TYPE_VIEW_LONG_CLICKED : AccessibilityEvent.TYPE_VIEW_CLICKED);
     }
 
     private ClickableSpan getLinkById(int id, boolean caption) {

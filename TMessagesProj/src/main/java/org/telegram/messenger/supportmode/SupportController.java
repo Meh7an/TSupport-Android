@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class SupportController extends BaseController {
 
@@ -80,6 +81,7 @@ public class SupportController extends BaseController {
     private long doneGuardDialogId;
     private long doneGuardUntil;
     private final SupportFocusSkip focusSkip = new SupportFocusSkip();
+    private final Set<Long> tagsHeldDialogs = ConcurrentHashMap.newKeySet();
 
     public SupportController(int accountNum) {
         super(accountNum);
@@ -121,6 +123,23 @@ public class SupportController extends BaseController {
     public boolean showsTrailingTags() {
         final SupportSettings local = getSettings();
         return local != null && local.isTrailingTags();
+    }
+
+    public boolean collapsesMiddleTags() {
+        final SupportSettings local = getSettings();
+        return local != null && local.isCollapseMiddleTags();
+    }
+
+    public void holdTags(long dialogId, boolean hold) {
+        if (hold) {
+            tagsHeldDialogs.add(dialogId);
+        } else {
+            tagsHeldDialogs.remove(dialogId);
+        }
+    }
+
+    public boolean holdsTags(long dialogId) {
+        return tagsHeldDialogs.contains(dialogId);
     }
 
     public boolean blocksScheduling() {

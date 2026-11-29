@@ -254,6 +254,8 @@ import org.telegram.ui.Stories.StoriesUtilities;
 import org.telegram.ui.Stories.StoryViewer;
 import org.telegram.ui.Stories.recorder.CaptionContainerView;
 import org.telegram.ui.Stories.recorder.DominantColors;
+import org.telegram.ui.supportmode.SupportTagsRow;
+import org.telegram.ui.supportmode.SupportTagsTouch;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -629,6 +631,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         default void didPressUrl(ChatMessageCell cell, CharacterStyle url, boolean longPress) {
+        }
+
+        default void didPressSupportTag(ChatMessageCell cell, SupportTagsRow row, int pill, boolean longPress) {
         }
 
         default void didPressCodeCopy(ChatMessageCell cell, MessageObject.TextLayoutBlock block) {
@@ -1264,6 +1269,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private int highlightCaptionToSetStart = -1, highlightCaptionToSetEnd = -1;
     private int captionFullWidth;
     public MessageObject.TextLayoutBlocks captionLayout, prevCaptionLayout;
+    final SupportTagsTouch supportTagsTouch = new SupportTagsTouch(this, (row, pill, longPress) -> {
+        if (this.delegate != null) {
+            this.delegate.didPressSupportTag(this, row, pill, longPress);
+        }
+    });
     public QuoteHighlight quoteHighlight;
     private CharSequence currentCaption;
     public MessageObject.TextLayoutBlocks explanationLayout;
@@ -2398,7 +2408,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_UP && (pressedLinkType == 1 || pressedCopyCode != null)) {
             int x = (int) getEventX(event);
             int y = (int) getEventY(event);
-            if (x >= textX && y >= textY && x <= textX + currentMessageObject.textWidth && y <= textY + currentMessageObject.textHeight(transitionParams)) {
+            if (x >= textX && y >= textY && x <= textX + currentMessageObject.textWidth && y <= textY + currentMessageObject.textHeight(transitionParams) - SupportTagsRow.heightOf(currentMessageObject.supportTagsRow)) {
                 y -= textY;
                 int blockNum = 0;
                 for (int a = 0; a < currentMessageObject.textLayoutBlocks.size(); a++) {
@@ -2634,7 +2644,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_UP && (pressedLinkType == 1 || pressedCopyCode != null)) {
             int x = (int) getEventX(event);
             int y = (int) getEventY(event);
-            if (x >= captionX && y >= captionY && x <= captionX + captionLayout.textWidth && y <= captionY + captionLayout.textHeight(transitionParams)) {
+            if (x >= captionX && y >= captionY && x <= captionX + captionLayout.textWidth && y <= captionY + captionLayout.textHeight(transitionParams) - SupportTagsRow.heightOf(captionLayout.supportTagsRow) && !captionLayout.textLayoutBlocks.isEmpty()) {
                 y -= captionY;
                 int blockNum = 0;
                 for (int a = 0; a < captionLayout.textLayoutBlocks.size(); a++) {
@@ -4413,6 +4423,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
         boolean result = checkSpoilersMotionEvent(event, 0);
 
+        if (!result) {
+            result = supportTagsTouch.onTouch(event, lastTouchX, lastTouchY, currentMessageObject == null ? null : currentMessageObject.supportTagsRow, captionLayout == null ? null : captionLayout.supportTagsRow);
+        }
         if (!result) {
             result = checkTextBlockMotionEvent(event);
         }
@@ -10684,6 +10697,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     protected boolean onLongPress() {
+        if (supportTagsTouch.onLongPress()) {
+            hadLongPress = true;
+            return true;
+        }
         if (currentMessageObject != null && currentMessageObject.richLayout != null && currentMessageObject.richLayout.isHorizontallyDragging()) {
             // The widget claimed holds (touch-action: none) or has a drag of this press: no message menu (sdk-v1 §5.5).
             return false;
@@ -13952,6 +13969,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         } else {
             drawMessageText(textX, textY, canvas, currentMessageObject.textLayoutBlocks, currentMessageObject.textXOffset, true, 1.0f, true, false, false);
         }
+        SupportTagsRow.draw(currentMessageObject.supportTagsRow, canvas, textX, textY + currentMessageObject.textHeight(transitionParams), currentMessageObject.textWidth, getThemedColor(Theme.key_chat_messageLinkIn), getThemedColor(Theme.key_chat_messageTextIn), supportTagsTouch.pressedPill(currentMessageObject.supportTagsRow), 1f);
     }
 
     public void drawMessageText(Canvas canvas, ArrayList<MessageObject.TextLayoutBlock> textLayoutBlocks, boolean origin, float alpha, boolean drawOnlyText) {
@@ -21524,6 +21542,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 drawMessageText(captionX, captionY, canvas, captionLayout.textLayoutBlocks, captionLayout.textXOffset, origin, alpha, true, false, true);
             }
+            SupportTagsRow.draw(captionLayout.supportTagsRow, canvas, captionX, captionY + captionLayout.textHeight(transitionParams), captionLayout.textWidth, getThemedColor(Theme.key_chat_messageLinkIn), getThemedColor(Theme.key_chat_messageTextIn), supportTagsTouch.pressedPill(captionLayout.supportTagsRow), alpha);
         }
         if (restore != Integer.MIN_VALUE) {
             canvas.restoreToCount(restore);

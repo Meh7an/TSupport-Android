@@ -109,6 +109,7 @@ import org.telegram.ui.Stories.StoriesController;
 import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.Wallet.CurrenciesController;
 import org.telegram.ui.community.CommunityUtils;
+import org.telegram.ui.supportmode.SupportTagsRow;
 import org.telegram.ui.web.BotWebViewContainer;
 import org.telegram.utils.code.highlight.CodeHighlighting;
 
@@ -209,6 +210,8 @@ public class MessageObject {
     public CharSequence linkDescription;
     public CharSequence caption;
     public SupportTrailingTagsRules.Footer supportTags;
+    public SupportTagsRow supportTagsRow;
+    public Boolean supportTagsExpanded;
     public CharSequence quizExplanation;
     public CharSequence youtubeDescription;
     public MessageObject replyMessageObject;
@@ -7967,7 +7970,7 @@ public class MessageObject {
             }
 
             addEntitiesToText(caption, useManualParse);
-            supportTags = SupportTrailingTags.footer(this, caption, true);
+            supportTags = SupportTrailingTags.captionFooter(this, caption);
             caption = FormattedDateSpan.applyFormatedDateEntities(caption);
             if (isVideo()) {
                 addUrlsByPattern(isOutOwner(), caption, true, 3, (int) getDuration(), false);
@@ -9022,6 +9025,7 @@ public class MessageObject {
         }
         boolean hasUrls = applyEntities();
         supportTags = SupportTrailingTags.footer(this, messageText, false);
+        supportTagsRow = null;
         boolean noforwards = messageOwner != null && messageOwner.noforwards;
         if (!noforwards) {
             final long dialogId = getDialogId();
@@ -9072,7 +9076,7 @@ public class MessageObject {
             paint = Theme.chat_msgTextPaint;
         }
 
-        CharSequence text = messageText;
+        CharSequence text = SupportTrailingTags.cut(supportTags, messageText);
         try {
             textLayoutOriginalWidth = maxWidth;
             textLayout = makeStaticLayout(text, paint, maxWidth, 1f, totalAnimatedEmojiCount >= 4 ? -1 : 0, emojiOnlyCount > 0);
@@ -9456,6 +9460,7 @@ public class MessageObject {
 
         hasWideCode = hasCode && textWidth > generatedWithMinSize - dp(80 + (needDrawAvatarInternal() && !isOutOwner() && !messageOwner.isThreadMessage ? 52 : 0));
         factCheckText = null;
+        supportTagsRow = SupportTagsRow.attach(this, getMaxMessageTextWidth());
     }
 
     private Integer cachedTextHeight;
@@ -9476,7 +9481,7 @@ public class MessageObject {
         for (int i = 0; i < textLayoutBlocks.size(); ++i) {
             h += textLayoutBlocks.get(i).padTop + textLayoutBlocks.get(i).height() + textLayoutBlocks.get(i).padBottom;
         }
-        return h;
+        return h + SupportTagsRow.heightOf(supportTagsRow);
     }
 
     public int textHeight(ChatMessageTransitionParams tp) {
@@ -9485,7 +9490,7 @@ public class MessageObject {
         for (int i = 0; i < textLayoutBlocks.size(); ++i) {
             h += textLayoutBlocks.get(i).padTop + textLayoutBlocks.get(i).height(tp) + textLayoutBlocks.get(i).padBottom;
         }
-        return h;
+        return h + SupportTagsRow.heightOf(supportTagsRow);
     }
 
     public static class TextLayoutBlocks {
@@ -9498,13 +9503,14 @@ public class MessageObject {
         public final ArrayList<TextLayoutBlock> textLayoutBlocks = new ArrayList<>();
         public boolean hasCode, hasCodeAtTop, hasCodeAtBottom, hasSingleCode;
         public boolean hasQuote, hasQuoteAtBottom, hasSingleQuote;
+        public SupportTagsRow supportTagsRow;
 
         public int textHeight() {
             int h = 0;
             for (int i = 0; i < textLayoutBlocks.size(); ++i) {
                 h += textLayoutBlocks.get(i).padTop + textLayoutBlocks.get(i).height() + textLayoutBlocks.get(i).padBottom;
             }
-            return h;
+            return h + SupportTagsRow.heightOf(supportTagsRow);
         }
 
         public int textHeight(ChatMessageTransitionParams tp) {
@@ -9512,7 +9518,7 @@ public class MessageObject {
             for (int i = 0; i < textLayoutBlocks.size(); ++i) {
                 h += textLayoutBlocks.get(i).padTop + textLayoutBlocks.get(i).height(tp) + textLayoutBlocks.get(i).padBottom;
             }
-            return h;
+            return h + SupportTagsRow.heightOf(supportTagsRow);
         }
 
         public void bounceFrom(TextLayoutBlocks from) {
@@ -9525,6 +9531,12 @@ public class MessageObject {
         public TextLayoutBlocks(MessageObject messageObject, @NonNull CharSequence text, TextPaint textPaint, int width) {
             this.text = text;
             textWidth = 0;
+            supportTagsRow = SupportTagsRow.forCaption(text, width);
+            if (SupportTagsRow.replacesText(supportTagsRow)) {
+                SupportTagsRow.applyTo(supportTagsRow, this);
+                return;
+            }
+            text = SupportTagsRow.layoutText(supportTagsRow, text);
             boolean noforwards = messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards;
             if (messageObject != null && !noforwards) {
                 final long dialogId = messageObject.getDialogId();
@@ -9911,6 +9923,7 @@ public class MessageObject {
                     SpoilerEffect.addSpoilers(null, block.textLayout, -1, right, null, block.spoilers);
                 }
             }
+            SupportTagsRow.applyTo(supportTagsRow, this);
         }
 
     }
