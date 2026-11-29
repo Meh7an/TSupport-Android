@@ -4,6 +4,7 @@ import android.os.SystemClock;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BaseController;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
@@ -14,6 +15,10 @@ import org.telegram.tgnet.TLRPC;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 public class SupportController extends BaseController {
 
@@ -69,6 +74,8 @@ public class SupportController extends BaseController {
     private SupportClaims claims;
     private SupportTemplateFiles templateFiles;
     private SupportNotes notes;
+    private SupportSearchReads searchReads;
+    private final SupportSearchResults searchResults = new SupportSearchResults();
     private volatile long resetStartedAt;
     private long doneGuardDialogId;
     private long doneGuardUntil;
@@ -552,7 +559,7 @@ public class SupportController extends BaseController {
             return SupportChatWalk.NO_TARGET;
         }
         final boolean downward = SupportSwipeRules.isDownward(local.getSwitchBehavior());
-        return unreadChat(dialogId, filterId, null, downward);
+        return unreadChat(dialogId, filterId, searchResults.chats(), downward);
     }
 
     public long switchTarget(long dialogId, int filterId) {
@@ -562,11 +569,79 @@ public class SupportController extends BaseController {
         }
         switch (local.getSwitchBehavior()) {
             case NEXT:
-                return unreadChat(dialogId, filterId, null, true);
+                return unreadChat(dialogId, filterId, searchResults.chats(), true);
             case PREVIOUS:
-                return unreadChat(dialogId, filterId, null, false);
+                return unreadChat(dialogId, filterId, searchResults.chats(), false);
             default:
                 return SupportChatWalk.NO_TARGET;
+        }
+    }
+
+    public void setSearchResults(SupportSearchResults.Source source, boolean shown) {
+        if (!isActive()) {
+            return;
+        }
+        if (shown) {
+            searchResults.set(source);
+        } else {
+            searchResults.clear(source);
+        }
+    }
+
+    public boolean showsAllSearchResults() {
+        final SupportSettings local = getSettings();
+        return local == null || local.isAllSearchResults();
+    }
+
+    public void setAllSearchResults(boolean value) {
+        final SupportSettings local = getSettings();
+        if (local != null) {
+            local.setAllSearchResults(value);
+        }
+    }
+
+    public long searchRowChat(MessageObject message) {
+        final long dialogId = message.getDialogId();
+        if (dialogId >= 0 || DialogObject.isEncryptedDialog(dialogId)) {
+            return dialogId;
+        }
+        final TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+        final long migratedTo = chat != null && chat.migrated_to != null
+            ? chat.migrated_to.channel_id
+            : 0;
+        return SupportSearchRules.rowChat(dialogId, migratedTo);
+    }
+
+    public void groupHashtagResults(
+        boolean myMessages,
+        ArrayList<MessageObject> results,
+        ArrayList<MessageObject> loaded
+    ) {
+        if (!myMessages || showsAllSearchResults()) {
+            return;
+        }
+        final ArrayList<MessageObject> kept = SupportSearchRules.onePerChat(
+            results, this::searchRowChat, message -> false, new HashSet<>()
+        );
+        if (kept.size() == results.size()) {
+            return;
+        }
+        final Set<MessageObject> keptSet = Collections.newSetFromMap(new IdentityHashMap<>());
+        keptSet.addAll(kept);
+        results.clear();
+        results.addAll(kept);
+        loaded.retainAll(keptSet);
+    }
+
+    public SupportSearchReads getSearchReads() {
+        if (!isActive()) {
+            return null;
+        }
+        synchronized (sync) {
+            if (searchReads == null) {
+                searchReads = new SupportSearchReads(currentAccount);
+            }
+            return searchReads;
         }
     }
 
@@ -578,10 +653,12 @@ public class SupportController extends BaseController {
         }
         final SupportOutgoingOnlyFilter hiding = getOutgoingOnlyFilter();
         final boolean hidden = hiding != null && hiding.isHidden(dialogId);
-        final long target = new SupportChatSwitch(currentAccount, loader, order, dialogId, hidden)
-            .target(filterId, searchResults, downward);
+        final long target = new SupportChatSwitch(
+            currentAccount, loader, order, dialogId, hidden, getSearchReads()
+        ).target(filterId, searchResults, downward);
         FileLog.d("SupportController account " + currentAccount + " unread "
-            + (downward ? "next" : "previous") + " in filter " + filterId + ": "
+            + (downward ? "next" : "previous") + " in filter " + filterId
+            + (searchResults == null ? "" : " search " + searchResults.length) + ": "
             + (target == SupportChatWalk.NO_TARGET ? "none" : "found"));
         return target;
     }
@@ -781,8 +858,10 @@ public class SupportController extends BaseController {
             claimStore = null;
             claims = null;
             notes = null;
+            searchReads = null;
             resetStartedAt = 0;
         }
+        searchResults.reset();
         focusSkip.clear();
         FileLog.d("SupportController account " + currentAccount + " reset");
         return templates;

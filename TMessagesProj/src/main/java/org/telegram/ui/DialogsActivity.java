@@ -3244,6 +3244,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 fragmentSearchFieldWatcher.toggleSearch(true);
             }
         });
+        fragmentSearchField.editText.setOnEditorActionListener((v, actionId, event) -> {
+            if (searchViewPager != null) {
+                searchViewPager.dialogsSearchAdapter.saveSupportHashtag(v.getText());
+            }
+            return false;
+        });
         fragmentSearchField.editText.addTextChangedListener(fragmentSearchFieldWatcher = new SearchTextWatcher(fragmentSearchField.editText, new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
             @Override
             public void onSearchExpand() {
@@ -7496,6 +7502,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             searchAnimator = null;
         }
         searchIsShowed = show;
+        if (searchViewPager != null) {
+            searchViewPager.dialogsSearchAdapter.setSupportSearchShown(show);
+        }
         glassEngine.invalidate();
         if (!show) {
             updateFilterTabs(false, animated);
@@ -7964,6 +7973,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (searchViewPager != null && adapter == searchViewPager.dialogsSearchAdapter) {
             Object obj = searchViewPager.dialogsSearchAdapter.getItem(position);
             isGlobalSearch = searchViewPager.dialogsSearchAdapter.isGlobalSearch(position);
+            final String supportHashtag = searchViewPager.dialogsSearchAdapter.supportHashtagAt(position);
+            if (supportHashtag != null) {
+                searchViewPager.dialogsSearchAdapter.saveSupportHashtag(supportHashtag);
+                fragmentSearchField.editText.setText(supportHashtag);
+                fragmentSearchField.editText.setSelection(supportHashtag.length());
+                return;
+            }
             if (obj instanceof TLRPC.User) {
                 dialogId = ((TLRPC.User) obj).id;
                 if (!onlySelect) {
@@ -7992,6 +8008,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (searchViewPager != null) {
                     searchViewPager.dialogsSearchAdapter.addHashtagsFromMessage(searchViewPager.dialogsSearchAdapter.getLastSearchString());
+                    searchViewPager.dialogsSearchAdapter.saveSupportHashtag(searchViewPager.dialogsSearchAdapter.getLastSearchString());
+                    final long supportChat = searchViewPager.dialogsSearchAdapter.supportOpenChat(messageObject);
+                    if (supportChat != 0) {
+                        dialogId = supportChat;
+                        message_id = 0;
+                        msg = null;
+                    }
                 }
             } else if (obj instanceof String) {
                 String str = (String) obj;
@@ -8082,7 +8105,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             if (message_id != 0) {
                 args.putInt("message_id", message_id);
-            } else if (!isGlobalSearch) {
+            } else if (!isGlobalSearch && !(searchViewPager != null && adapter == searchViewPager.dialogsSearchAdapter && searchViewPager.dialogsSearchAdapter.supportSearchApplies())) {
                 closeSearch();
             } else {
                 if (searchObject != null) {
@@ -8311,6 +8334,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         if (adapter.getItemViewType(position) == DialogsAdapter.VIEW_TYPE_FORWARD_TO_STORIES_CELL) {
             return false;
+        }
+        if (searchViewPager != null && adapter == searchViewPager.dialogsSearchAdapter && searchViewPager.dialogsSearchAdapter.onSupportLongClick(view, position)) {
+            return true;
         }
 
         if (!actionBar.isActionModeShowed() && !AndroidUtilities.isTablet() && !onlySelect && view instanceof DialogCell && !getMessagesController().isForum(((DialogCell) view).getDialogId()) && !rightSlidingDialogContainer.hasFragment()) {

@@ -6,6 +6,7 @@ import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -272,6 +273,7 @@ public class HashtagSearchController {
                         search.lastOffsetId = lastMsg.realId;
                         search.lastOffsetPeer = lastMsg.peer_id;
                     }
+                    SupportController.getInstance(currentAccount).groupHashtagResults(searchType == ChatActivity.SEARCH_MY_MESSAGES, search.messages, messageObjects);
 
                     MessagesStorage.getInstance(currentAccount).putUsersAndChats(messages.users, messages.chats, true, true);
                     MessagesController.getInstance(currentAccount).putUsers(messages.users, false);

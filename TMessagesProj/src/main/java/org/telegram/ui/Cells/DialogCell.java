@@ -467,6 +467,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private boolean lastUnreadState;
     private int lastSendState;
     private boolean dialogMuted;
+    private boolean supportSearchRow;
+    private int supportUnreadCount;
+    private boolean supportUnreadMark;
     private boolean topicMuted;
     private boolean drawUnmute;
     private float dialogMutedProgress;
@@ -917,8 +920,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         isDialogCell = false;
         lastMessageDate = date;
         currentEditDate = messageObject != null ? messageObject.messageOwner.edit_date : 0;
-        unreadCount = 0;
-        markUnread = false;
+        unreadCount = supportSearchRow ? supportUnreadCount : 0;
+        markUnread = supportSearchRow && supportUnreadMark;
         messageId = messageObject != null ? messageObject.getId() : 0;
         mentionCount = 0;
         reactionMentionCount = 0;
@@ -928,6 +931,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             lastSendState = message.messageOwner.send_state;
         }
         update(0, animated);
+    }
+
+    public void setSupportSearchRow(boolean row, int unreadCount, boolean unreadMark) {
+        supportSearchRow = row;
+        supportUnreadCount = unreadCount;
+        supportUnreadMark = unreadMark;
     }
 
     public void setDialog(long dialog_id, MessageObject messageObject, ArrayList<MessageObject> groupMessageObject, int date, boolean useMe, boolean animated) {
@@ -3629,7 +3638,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         drawUnmute = !topicMuted;
                     }
                 } else {
-                    dialogMuted = isDialogCell && MessagesController.getInstance(currentAccount).isDialogMuted(currentDialogId, getTopicId());
+                    dialogMuted = (isDialogCell || supportSearchRow) && MessagesController.getInstance(currentAccount).isDialogMuted(currentDialogId, getTopicId());
                 }
 
                 dialogId = currentDialogId;

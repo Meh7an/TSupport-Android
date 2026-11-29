@@ -13,19 +13,22 @@ final class SupportChatSwitch {
     private final SupportChatOrder order;
     private final long currentDialogId;
     private final boolean currentHidden;
+    private final SupportSearchReads searchReads;
 
     SupportChatSwitch(
         int account,
         SupportChatListLoader loader,
         SupportChatOrder order,
         long currentDialogId,
-        boolean currentHidden
+        boolean currentHidden,
+        SupportSearchReads searchReads
     ) {
         this.controller = MessagesController.getInstance(account);
         this.loader = loader;
         this.order = order;
         this.currentDialogId = currentDialogId;
         this.currentHidden = currentHidden;
+        this.searchReads = searchReads;
     }
 
     long target(int filterId, long[] searchResults, boolean downward) {
@@ -114,7 +117,10 @@ final class SupportChatSwitch {
 
     private boolean isTarget(long dialogId) {
         final TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
-        final boolean unread = dialog != null && (dialog.unread_count > 0 || dialog.unread_mark);
+        final boolean unread = dialog != null
+            ? dialog.unread_count > 0 || dialog.unread_mark
+            : searchReads != null
+                && (searchReads.unreadCount(dialogId) > 0 || searchReads.unreadMark(dialogId));
         final boolean forum = controller.isForum(dialogId) || controller.isMonoForum(dialogId);
         return SupportChatWalk.isTarget(
             dialogId,

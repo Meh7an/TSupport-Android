@@ -191,7 +191,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
 
             @Override
             protected void openPublicPosts() {
-                hashtagSearchAdapter.setInitialData(dialogsSearchAdapter.publicPostsHashtag, dialogsSearchAdapter.publicPosts, dialogsSearchAdapter.publicPostsLastRate, dialogsSearchAdapter.publicPostsTotalCount);
+                hashtagSearchAdapter.setInitialData(dialogsSearchAdapter.publicPostsHashtag, dialogsSearchAdapter.allPublicPosts(), dialogsSearchAdapter.publicPostsLastRate, dialogsSearchAdapter.publicPostsTotalCount);
                 expandedPublicPosts = true;
                 hashtagSearchLayoutManager.scrollToPositionWithOffset(0, 0);
                 updateTabs();

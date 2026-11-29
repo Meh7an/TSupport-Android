@@ -206,6 +206,7 @@ import org.telegram.messenger.supportmode.SupportChatReads;
 import org.telegram.ui.supportmode.SupportChatDivider;
 import org.telegram.ui.supportmode.SupportChatSwitcher;
 import org.telegram.ui.supportmode.SupportClaimScreens;
+import org.telegram.ui.supportmode.SupportHashtagResultsMenu;
 import org.telegram.ui.supportmode.SupportTemplatesComposer;
 import org.telegram.messenger.utils.FBool;
 import org.telegram.messenger.utils.PhotoUtilities;
@@ -3298,6 +3299,12 @@ public class ChatActivity extends BaseFragment implements
             hashtagSearchEmptyView.showProgress(true);
             firstLoadMessages();
         }
+    }
+
+    public void reloadSupportHashtagSearch() {
+        final String hashtag = searchingHashtag;
+        searchingHashtag = null;
+        updateSearchingHashtag(hashtag);
     }
 
     public void resetForReload() {
@@ -7858,6 +7865,9 @@ public class ChatActivity extends BaseFragment implements
                 showMessagesSearchListView(false);
             }
         });
+        if (SupportHashtagResultsMenu.applies(currentAccount, chatMode, searchType)) {
+            messagesSearchListView.setOnItemLongClickListener((view, position) -> SupportHashtagResultsMenu.show(this, view, messagesSearchAdapter.getItem(position)));
+        }
         messagesSearchListView.setOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(RecyclerView recyclerView, int dx, int dy) {

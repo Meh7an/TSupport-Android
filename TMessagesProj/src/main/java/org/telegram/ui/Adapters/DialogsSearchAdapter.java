@@ -24,6 +24,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.collection.LongSparseArray;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -69,6 +70,7 @@ import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.FilteredSearchView;
+import org.telegram.ui.supportmode.SupportDialogsSearch;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -166,6 +168,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     private ArrayList<Long> filterDialogIds;
     private final DialogsActivity dialogsActivity;
     private final Theme.ResourcesProvider resourcesProvider;
+    private final SupportDialogsSearch supportSearch;
 
     private int currentAccount = UserConfig.selectedAccount;
 
@@ -357,6 +360,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         mContext = context;
         needMessagesSearch = messagesSearch;
         dialogsType = type;
+        supportSearch = new SupportDialogsSearch(currentAccount, this, messagesSearch, type);
         selfUserId = UserConfig.getInstance(currentAccount).getClientUserId();
         loadRecentSearch();
         MediaDataController.getInstance(currentAccount).loadHints(true);
@@ -674,6 +678,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                             messagesEmptyLayout.setQuery(lastMessagesSearchString);
                         }
                         notifyDataSetChanged();
+                        supportSearch.onMessagesLoaded(supportShownMessages());
                     }
                 }
                 reqId = 0;
@@ -1164,6 +1169,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             publicPostsLastRate = 0;
             publicPostsHashtag = null;
             publicPosts.clear();
+            supportSearch.onQuery(query);
             searchAdapterHelper.mergeResults(null, null);
             if (dialogsType != DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER) {
                 searchAdapterHelper.queryServerSearch(
@@ -1205,7 +1211,8 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             publicPostsLastRate = 0;
             publicPostsHashtag = null;
             publicPosts.clear();
-            if (needMessagesSearch != 2 && (query.startsWith("#") && query.length() == 1)) {
+            supportSearch.onQuery(query);
+            if (!supportSearch.applies() && needMessagesSearch != 2 && (query.startsWith("#") && query.length() == 1)) {
                 messagesSearchEndReached = true;
                 if (searchAdapterHelper.loadRecentHashtags()) {
                     searchResultMessages.clear();
@@ -1332,7 +1339,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                             MessagesController.getInstance(currentAccount).putChats(msgs.chats, false);
                             for (int i = 0; i < msgs.messages.size(); ++i) {
                                 TLRPC.Message msg = msgs.messages.get(i);
-                                publicPosts.add(new MessageObject(currentAccount, msg, false, true));
+                                supportSearch.posts(publicPosts).add(new MessageObject(currentAccount, msg, false, true));
                             }
                             if (delegate != null) {
                                 delegate.searchStateChanged(waitingResponseCount > 0, true);
@@ -1358,9 +1365,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     @Override
     public int getItemCount() {
         if (waitingResponseCount == 3) {
-            return 0;
+            return supportSearch.headCount();
         }
-        int count = 0;
+        int count = supportSearch.headCount();
         if (!publicPosts.isEmpty()) {
             count += publicPosts.size() + 1;
         }
@@ -1412,8 +1419,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         if (!localMessagesSearchEndReached) {
             localMessagesLoadingRow = count;
         }
-        int messagesCount = searchResultMessages.size();
-        if ((currentMessagesFilter != Filter.All || forceLoadingMessages) && searchResultMessages.isEmpty()) {
+        final ArrayList<MessageObject> shownMessages = supportShownMessages();
+        int messagesCount = shownMessages.size();
+        if ((currentMessagesFilter != Filter.All || forceLoadingMessages) && shownMessages.isEmpty()) {
             messagesCount = forceLoadingMessages ? 3 : 1;
         }
         if (!searchForumResultMessages.isEmpty() && !localMessagesSearchEndReached) {
@@ -1425,10 +1433,80 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         if (localMessagesSearchEndReached) {
             localMessagesLoadingRow = count;
         }
-        return currentItemCount = count;
+        return currentItemCount = count + supportSearch.tailCount();
+    }
+
+    public ArrayList<MessageObject> supportShownMessages() {
+        final ArrayList<RecentSearchObject> recent = !isRecentSearchDisplayed()
+            ? new ArrayList<>()
+            : searchWas ? filtered2RecentSearchObjects : filteredRecentSearchObjects;
+        return supportSearch.messages(
+            searchResultMessages,
+            recent,
+            searchResult,
+            searchAdapterHelper.getLocalServerSearch(),
+            searchAdapterHelper.getGlobalSearch()
+        );
+    }
+
+    public void collectSupportResultChats(ArrayList<Long> chats) {
+        if (isRecentSearchDisplayed() && searchWas) {
+            supportSearch.addChats(chats, filtered2RecentSearchObjects);
+        }
+        supportSearch.addChats(chats, searchResult);
+        supportSearch.addChats(chats, searchAdapterHelper.getLocalServerSearch());
+        supportSearch.addChats(chats, searchAdapterHelper.getGlobalSearch());
+        supportSearch.addMessageChats(chats, supportShownMessages());
+    }
+
+    public boolean supportSearchApplies() {
+        return supportSearch.applies();
+    }
+
+    public String supportHashtagAt(int position) {
+        return supportSearch.hashtagAt(position);
+    }
+
+    public void saveSupportHashtag(CharSequence text) {
+        supportSearch.saveHashtag(text);
+    }
+
+    public void setSupportSearchShown(boolean shown) {
+        supportSearch.setShown(shown);
+    }
+
+    public boolean onSupportLongClick(View view, int position) {
+        return supportSearch.onLongClick(dialogsActivity, view, position, getItem(position));
+    }
+
+    public long supportOpenChat(MessageObject message) {
+        return supportSearch.oneRowPerChat() ? supportSearch.openChat(message) : 0;
+    }
+
+    public ArrayList<MessageObject> allPublicPosts() {
+        return supportSearch.posts(publicPosts);
+    }
+
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onAttachedToRecyclerView(recyclerView);
+        supportSearch.attach();
+    }
+
+    @Override
+    public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onDetachedFromRecyclerView(recyclerView);
+        supportSearch.detach();
     }
 
     public Object getItem(int i) {
+        if (i < supportSearch.headCount()) {
+            return supportSearch.hashtagAt(i);
+        }
+        if (supportSearch.isTail(i, getItemCount())) {
+            return supportSearch.tailItem(i, getItemCount());
+        }
+        i -= supportSearch.headCount();
         if (!publicPosts.isEmpty()) {
             if (i > 0 && i - 1 < publicPosts.size()) {
                 return publicPosts.get(i - 1);
@@ -1524,9 +1602,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             return searchForumResultMessages.get(i - 1);
         }
         i -= localMessagesCount + (!localMessagesSearchEndReached && !searchForumResultMessages.isEmpty() ? 1 : 0);
-        int messagesCount = searchResultMessages.isEmpty() ? 0 : searchResultMessages.size() + 1;
-        if (i > 0 && i <= searchResultMessages.size()) {
-            return searchResultMessages.get(i - 1);
+        final ArrayList<MessageObject> shownMessages = supportShownMessages();
+        int messagesCount = shownMessages.isEmpty() ? 0 : shownMessages.size() + 1;
+        if (i > 0 && i <= shownMessages.size()) {
+            return shownMessages.get(i - 1);
         }
         // i -= messagesCount;
         return null;
@@ -1539,6 +1618,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         if (!searchResultHashtags.isEmpty()) {
             return false;
         }
+        if (i < supportSearch.headCount() || supportSearch.isTail(i, getItemCount())) {
+            return false;
+        }
+        i -= supportSearch.headCount();
         if (!publicPosts.isEmpty()) {
             i -= 1 + publicPosts.size();
         }
@@ -1598,8 +1681,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             return false;
         }
         i -= localMessagesCount;
-        int messagesCount = searchResultMessages.isEmpty() ? 0 : searchResultMessages.size() + 1;
-        if ((currentMessagesFilter != Filter.All || forceLoadingMessages) && searchResultMessages.isEmpty()) {
+        final ArrayList<MessageObject> shownMessages = supportShownMessages();
+        int messagesCount = shownMessages.isEmpty() ? 0 : shownMessages.size() + 1;
+        if ((currentMessagesFilter != Filter.All || forceLoadingMessages) && shownMessages.isEmpty()) {
             messagesCount = forceLoadingMessages ? 4 : 2;
         }
         if (i > 0 && i < messagesCount) {
@@ -1651,6 +1735,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 break;
             case VIEW_TYPE_HASHTAG_CELL:
                 view = new HashtagSearchCell(mContext);
+                break;
+            case SupportDialogsSearch.VIEW_TYPE_HASHTAG:
+                view = SupportDialogsSearch.createHashtagCell(mContext);
                 break;
             case VIEW_TYPE_CATEGORY_LIST:
                 RecyclerListView horizontalListView = new RecyclerListView(mContext) {
@@ -1731,6 +1818,14 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     @Override
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
+        if (holder.getItemViewType() == SupportDialogsSearch.VIEW_TYPE_HASHTAG) {
+            supportSearch.bindHashtag(holder.itemView, position);
+            return;
+        }
+        if (holder.getItemViewType() == VIEW_TYPE_GRAY_SECTION && supportSearch.isTail(position, getItemCount())) {
+            bindPublicPostsHeader((GraySectionCell) holder.itemView);
+            return;
+        }
         switch (holder.getItemViewType()) {
             case VIEW_TYPE_PROFILE_CELL: {
                 ProfileSearchCell cell = (ProfileSearchCell) holder.itemView;
@@ -1781,6 +1876,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                     user = MessagesController.getInstance(currentAccount).getUser(encryptedChat.user_id);
                 }
 
+                position -= supportSearch.headCount();
                 if (!publicPosts.isEmpty()) {
                     position -= publicPosts.size() + 1;
                 }
@@ -1949,11 +2045,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                     });
                 } else {
                     int rawPosition = position;
+                    position -= supportSearch.headCount();
                     if (!publicPosts.isEmpty()) {
                         if (position == 0) {
-                            cell.setText(LocaleController.getString(R.string.PublicPostsTabs), AndroidUtilities.replaceArrows(LocaleController.getString(R.string.PublicPostsMore), false, dp(-2), dp(1)), v -> {
-                                openPublicPosts();
-                            });
+                            bindPublicPostsHeader(cell);
                             return;
                         }
                         position -= 1 + publicPosts.size();
@@ -1998,8 +2093,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                     }
                     int globalCount = globalSearch.isEmpty() && sponsoredPeers.isEmpty() ? 0 : globalSearchCount + sponsoredPeers.size() + 1;
                     int localMessagesCount = searchForumResultMessages.isEmpty() ? 0 : searchForumResultMessages.size() + 1;
-                    int messagesCount = searchResultMessages.isEmpty() ? 0 : searchResultMessages.size() + 1;
-                    if ((currentMessagesFilter != Filter.All || forceLoadingMessages) && searchResultMessages.isEmpty()) {
+                    final ArrayList<MessageObject> shownMessages = supportShownMessages();
+                    int messagesCount = shownMessages.isEmpty() ? 0 : shownMessages.size() + 1;
+                    if ((currentMessagesFilter != Filter.All || forceLoadingMessages) && shownMessages.isEmpty()) {
                         messagesCount = forceLoadingMessages ? 4 : 2;
                     }
                     String title = null;
@@ -2128,7 +2224,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                                         .setDimAlpha(0)
                                         .show();
                                 };
-                                title = LocaleController.getString(R.string.SearchMessages);
+                                title = supportSearch.messagesTitle(LocaleController.getString(R.string.SearchMessages));
                             }
                         }
                     }
@@ -2155,10 +2251,11 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 MessageObject messageObject = (MessageObject) getItem(position);
                 boolean isLocalForum = searchForumResultMessages.contains(messageObject);
                 cell.useFromUserAsAvatar = isLocalForum;
+                final long rowDialogId = supportSearch.bindRow(cell, messageObject, holder.getItemViewType() == VIEW_TYPE_DIALOG_CELL && !isLocalForum);
                 if (messageObject == null) {
                     cell.setDialog(0, null, 0, false, false);
                 } else {
-                    cell.setDialog(messageObject.getDialogId(), messageObject, messageObject.messageOwner.date, false, false);
+                    cell.setDialog(rowDialogId, messageObject, messageObject.messageOwner.date, false, false);
                 }
                 break;
             }
@@ -2196,6 +2293,12 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private ColoredImageSpan filterArrowsIcon;
+    private void bindPublicPostsHeader(GraySectionCell cell) {
+        cell.setText(LocaleController.getString(R.string.PublicPostsTabs), AndroidUtilities.replaceArrows(LocaleController.getString(R.string.PublicPostsMore), false, dp(-2), dp(1)), v -> {
+            openPublicPosts();
+        });
+    }
+
     private CharSequence getFilterFromString(Filter filter) {
         SpannableStringBuilder sb = new SpannableStringBuilder(LocaleController.getString(filter.strFromResId));
         sb.append("v");
@@ -2211,6 +2314,13 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     @Override
     public int getItemViewType(int i) {
+        if (i < supportSearch.headCount()) {
+            return SupportDialogsSearch.VIEW_TYPE_HASHTAG;
+        }
+        if (supportSearch.isTail(i, getItemCount())) {
+            return supportSearch.tailViewType(i, getItemCount());
+        }
+        i -= supportSearch.headCount();
         if (!searchResultHashtags.isEmpty()) {
             return i == 0 ? VIEW_TYPE_GRAY_SECTION : VIEW_TYPE_HASHTAG_CELL;
         }
@@ -2268,8 +2378,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             globalSearchCount = 3;
         }
         int globalCount = sponsoredPeers.isEmpty() && globalSearch.isEmpty() ? 0 : globalSearchCount + sponsoredPeers.size() + 1;
-        int messagesCount = searchResultMessages.isEmpty() ? 0 : searchResultMessages.size() + 1;
-        if ((currentMessagesFilter != Filter.All || forceLoadingMessages) && searchResultMessages.isEmpty()) {
+        final ArrayList<MessageObject> shownMessages = supportShownMessages();
+        int messagesCount = shownMessages.isEmpty() ? 0 : shownMessages.size() + 1;
+        if ((currentMessagesFilter != Filter.All || forceLoadingMessages) && shownMessages.isEmpty()) {
             messagesCount = forceLoadingMessages ? 4 : 2;
         }
         if (!searchForumResultMessages.isEmpty() && !localMessagesSearchEndReached) {
@@ -2321,9 +2432,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         if (i >= 0 && i < messagesCount) {
             if (i == 0) {
                 return VIEW_TYPE_GRAY_SECTION;
-            } else if (forceLoadingMessages && searchResultMessages.isEmpty()) {
+            } else if (forceLoadingMessages && shownMessages.isEmpty()) {
                 return VIEW_TYPE_LOADING;
-            } else if (currentMessagesFilter != Filter.All && searchResultMessages.isEmpty()) {
+            } else if (currentMessagesFilter != Filter.All && shownMessages.isEmpty()) {
                 return VIEW_TYPE_EMPTY_RESULT;
             } else {
                 return VIEW_TYPE_DIALOG_CELL;
@@ -2473,7 +2584,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         if (waitingResponseCount == 3) {
             return 0;
         }
-        int count = 0;
+        int count = supportSearch.headCount();
         if (!publicPosts.isEmpty()) {
             count += publicPosts.size() + 1;
         }

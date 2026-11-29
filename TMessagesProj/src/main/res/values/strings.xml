@@ -12328,4 +12328,7 @@
     <string name="SupportNotesDeleteText">This removes the note for all agents.</string>
     <string name="SupportNotesSaveError">Could not save the note</string>
     <string name="SupportAbuseBotTitle">Abuse Bot</string>
+    <string name="SupportSearchResults">Search results</string>
+    <string name="SupportSearchOnePerChat">Only one from chat</string>
+    <string name="SupportSearchAllMessages">Show all messages</string>
 </resources>
