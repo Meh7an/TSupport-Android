@@ -9,6 +9,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.tgnet.TLRPC;
 
 import java.io.File;
@@ -61,6 +62,7 @@ public class SupportController extends BaseController {
     private SupportChatListLoader chatListLoader;
     private SupportFolderChats folderChats;
     private SupportChatOrder chatOrder;
+    private SupportOutgoingOnlyFilter outgoingOnlyFilter;
     private SupportChatCleanup chatCleanup;
     private SupportHiddenChatSweep hiddenChatSweep;
     private SupportClaimStore claimStore;
@@ -227,6 +229,42 @@ public class SupportController extends BaseController {
     public SupportChatOrder prepareDialogSort(ArrayList<TLRPC.Dialog> dialogs) {
         final SupportChatOrder local = getChatOrder();
         return local == null ? null : local.prepare(dialogs);
+    }
+
+    public SupportOutgoingOnlyFilter startOutgoingOnlySort() {
+        final SupportSettings local = getSettings();
+        final boolean hides = local != null && local.isHideChatsWithoutIncomingMessages();
+        synchronized (sync) {
+            if (!hides) {
+                outgoingOnlyFilter = null;
+                return null;
+            }
+            if (outgoingOnlyFilter == null) {
+                outgoingOnlyFilter = new SupportOutgoingOnlyFilter(currentAccount);
+            }
+            outgoingOnlyFilter.begin();
+            return outgoingOnlyFilter;
+        }
+    }
+
+    public boolean flipsOutgoingOnly(long dialogId) {
+        final SupportOutgoingOnlyFilter local = getOutgoingOnlyFilter();
+        return local != null && local.flips(dialogId);
+    }
+
+    public boolean flipsOutgoingOnly(LongSparseIntArray dialogIds) {
+        final SupportOutgoingOnlyFilter local = getOutgoingOnlyFilter();
+        return local != null && dialogIds != null && local.flips(dialogIds);
+    }
+
+    public void setHideChatsWithoutIncomingMessages(boolean value) {
+        final SupportSettings local = getSettings();
+        if (local == null) {
+            return;
+        }
+        local.setHideChatsWithoutIncomingMessages(value);
+        getMessagesController().sortDialogs(null);
+        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
     }
 
     public void setFixChatsOrder(boolean value) {
@@ -538,7 +576,9 @@ public class SupportController extends BaseController {
         if (loader == null || order == null) {
             return SupportChatWalk.NO_TARGET;
         }
-        final long target = new SupportChatSwitch(currentAccount, loader, order, dialogId)
+        final SupportOutgoingOnlyFilter hiding = getOutgoingOnlyFilter();
+        final boolean hidden = hiding != null && hiding.isHidden(dialogId);
+        final long target = new SupportChatSwitch(currentAccount, loader, order, dialogId, hidden)
             .target(filterId, searchResults, downward);
         FileLog.d("SupportController account " + currentAccount + " unread "
             + (downward ? "next" : "previous") + " in filter " + filterId + ": "
@@ -644,6 +684,12 @@ public class SupportController extends BaseController {
         }
     }
 
+    private SupportOutgoingOnlyFilter getOutgoingOnlyFilter() {
+        synchronized (sync) {
+            return outgoingOnlyFilter;
+        }
+    }
+
     private SupportFolderChats getFolderChats() {
         if (!isActive()) {
             return null;
@@ -729,6 +775,7 @@ public class SupportController extends BaseController {
             chatListLoader = null;
             folderChats = null;
             chatOrder = null;
+            outgoingOnlyFilter = null;
             chatCleanup = null;
             hiddenChatSweep = null;
             claimStore = null;

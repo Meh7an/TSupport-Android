@@ -44,6 +44,7 @@ public class SupportSettingsActivity extends UniversalFragment
     public static final int ID_TEMPLATES_IMPORT = 10;
     public static final int ID_TEMPLATES_RELOAD = 11;
     private static final int ID_TEMPLATES_OWN = 12;
+    public static final int ID_HIDE_OUTGOING_ONLY = 13;
     private static final int ID_PERIOD_FIRST = 100;
     private static final int ID_SWITCH_FIRST = 200;
     private static final int ID_TEMPLATE_FILE_FIRST = 1000;
@@ -151,6 +152,9 @@ public class SupportSettingsActivity extends UniversalFragment
         items.add(UItem.asCheck(ID_FIX_CHATS_ORDER, getString(R.string.SupportFixOrderTitle)).setChecked(settings.isFixChatsOrder()));
         items.add(UItem.asShadow(getString(R.string.SupportFixOrderInfo)));
 
+        items.add(UItem.asCheck(ID_HIDE_OUTGOING_ONLY, getString(R.string.SupportHideOutgoingOnlyTitle)).setChecked(settings.isHideChatsWithoutIncomingMessages()));
+        items.add(UItem.asShadow(getString(R.string.SupportHideOutgoingOnlyInfo)));
+
         items.add(UItem.asHeader(ID_CHATS_PERIOD, getString(R.string.SupportChatLoadingHeader)));
         final int selected = settings.getChatLoadPeriod();
         for (int i = 0; i < SupportChatPeriod.PERIODS.length; i++) {
@@ -250,6 +254,9 @@ public class SupportSettingsActivity extends UniversalFragment
             listView.adapter.update(true);
         } else if (item.id == ID_FIX_CHATS_ORDER) {
             getSupport().setFixChatsOrder(!settings.isFixChatsOrder());
+            listView.adapter.update(true);
+        } else if (item.id == ID_HIDE_OUTGOING_ONLY) {
+            getSupport().setHideChatsWithoutIncomingMessages(!settings.isHideChatsWithoutIncomingMessages());
             listView.adapter.update(true);
         } else if (item.id == ID_TEMPLATES_AUTOCOMPLETE) {
             settings.setTemplatesAutocomplete(!settings.isTemplatesAutocomplete());

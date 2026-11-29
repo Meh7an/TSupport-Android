@@ -12,17 +12,20 @@ final class SupportChatSwitch {
     private final SupportChatListLoader loader;
     private final SupportChatOrder order;
     private final long currentDialogId;
+    private final boolean currentHidden;
 
     SupportChatSwitch(
         int account,
         SupportChatListLoader loader,
         SupportChatOrder order,
-        long currentDialogId
+        long currentDialogId,
+        boolean currentHidden
     ) {
         this.controller = MessagesController.getInstance(account);
         this.loader = loader;
         this.order = order;
         this.currentDialogId = currentDialogId;
+        this.currentHidden = currentHidden;
     }
 
     long target(int filterId, long[] searchResults, boolean downward) {
@@ -58,6 +61,16 @@ final class SupportChatSwitch {
                 hole(dialog.folder_id),
                 false
             ));
+        }
+        if (currentHidden) {
+            final SupportChatWalk.Row currentRow = new SupportChatWalk.Row(
+                current.id,
+                current.pinned,
+                order.listDate(current),
+                hole(current.folder_id),
+                false
+            );
+            return SupportChatWalk.folderTarget(rows, currentRow, downward, this::isTarget);
         }
         return SupportChatWalk.listTarget(rows, currentDialogId, downward, this::isTarget);
     }

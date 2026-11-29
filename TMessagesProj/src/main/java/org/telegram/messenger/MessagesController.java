@@ -63,6 +63,7 @@ import org.telegram.messenger.support.LongSparseLongArray;
 import org.telegram.messenger.supportmode.SupportChatOrder;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.supportmode.SupportDraftRules;
+import org.telegram.messenger.supportmode.SupportOutgoingOnlyFilter;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
 import org.telegram.messenger.voip.GroupCallMessagesController;
 import org.telegram.messenger.voip.VoIPDebugToSend;
@@ -12167,7 +12168,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                 }
             }
-            if (filterDialogsChanged) {
+            if (filterDialogsChanged || getSupportController().flipsOutgoingOnly(dialogsToUpdate)) {
                 sortDialogs(null);
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             }
@@ -15393,7 +15394,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_READ_DIALOG_MESSAGE);
             getMessagesStorage().setDialogUnread(dialogId, true);
-            if (dialogsListsHideRead()) {
+            if (dialogsListsHideRead() || getSupportController().flipsOutgoingOnly(dialogId)) {
                 sortDialogs(null);
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             }
@@ -18916,6 +18917,9 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                             updateMask |= UPDATE_MASK_READ_DIALOG_MESSAGE;
                             updateDialogFiltersFlags |= DIALOG_FILTER_FLAG_EXCLUDE_READ;
+                            if (getSupportController().flipsOutgoingOnly(did)) {
+                                forceDialogsUpdate = true;
+                            }
                         }
                     } else if (baseUpdate instanceof TL_update.TL_updateMessagePoll) {
                         TL_update.TL_updateMessagePoll update = (TL_update.TL_updateMessagePoll) baseUpdate;
@@ -20726,6 +20730,7 @@ public class MessagesController extends BaseController implements NotificationCe
             return;
         }
         heldDialogOrder = getSupportController().prepareDialogSort(allDialogs);
+        final SupportOutgoingOnlyFilter supportHiding = getSupportController().startOutgoingOnlySort();
         dialogsServerOnly.clear();
         dialogsCanAddUsers.clear();
         dialogsMyGroups.clear();
@@ -20791,7 +20796,9 @@ public class MessagesController extends BaseController implements NotificationCe
                                 dialogsForward.add(d);
                             }
                             // the "Show Unread" mode drops read dialogs at the end, once the community lists are built
-                            dialogs.add(d);
+                            if (supportHiding == null || supportHiding.keepsInFilter(sortingDialogFilter, d)) {
+                                dialogs.add(d);
+                            }
                         }
                     }
                 }
@@ -20905,7 +20912,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             }
 
-            if (addToFolder) {
+            if (addToFolder && (supportHiding == null || supportHiding.keepsInFolder(d))) {
                 addDialogToItsFolder(-1, d);
             }
 
@@ -20940,7 +20947,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
 
-        hasArchivedChats = dialogsByFolder.get(1, null) != null;
+        hasArchivedChats = dialogsByFolder.get(1, null) != null || supportHiding != null && supportHiding.hasFolder(1);
 
         for (int b = 0; b < selectedDialogFilter.length; b++) {
             final DialogFilter filter = selectedDialogFilter[b];

@@ -203,6 +203,23 @@ public class SupportChatWalkTest {
     }
 
     @Test
+    public void aHiddenCurrentChatWalksFromItsPlaceInTheMainList() {
+        final List<Row> list = rows(pinned(5, 100), holed(1, 500), holed(3, 350), holed(4, 200));
+        assertEquals(3, down(list, holed(2, 400), unread(1, 3, 4)));
+        assertEquals(1, up(list, holed(2, 400), unread(1, 3, 4)));
+        assertEquals(NONE, down(list, holed(2, 400), unread(4)));
+        assertEquals(NONE, up(list, holed(6, 250), unread(1, 4)));
+    }
+
+    @Test
+    public void aChatTheOutgoingOnlyRuleHidesIsNeverATarget() {
+        final int unreadCount = 0;
+        final boolean unreadMark = false;
+        assertTrue(SupportOutgoingOnlyRules.hides(7, 1, true, false, unreadCount, unreadMark, 0));
+        assertFalse(SupportChatWalk.isTarget(7, 2, unreadCount > 0 || unreadMark, true, false));
+    }
+
+    @Test
     public void searchResultsWalkInOrderAndSkipWhatIsNotATarget() {
         final long[] results = {1, 2, 3, 4};
         assertEquals(4, SupportChatWalk.searchTarget(results, 2, true, unread(1, 4)));
