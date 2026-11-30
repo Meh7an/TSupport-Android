@@ -255,6 +255,7 @@ import org.telegram.ui.Stories.StoryViewer;
 import org.telegram.ui.Stories.recorder.CaptionContainerView;
 import org.telegram.ui.Stories.recorder.DominantColors;
 import org.telegram.ui.supportmode.SupportTagsRow;
+import org.telegram.ui.supportmode.SupportTagsSelection;
 import org.telegram.ui.supportmode.SupportTagsTouch;
 
 import java.io.File;
@@ -13970,6 +13971,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             drawMessageText(textX, textY, canvas, currentMessageObject.textLayoutBlocks, currentMessageObject.textXOffset, true, 1.0f, true, false, false);
         }
         SupportTagsRow.draw(currentMessageObject.supportTagsRow, canvas, textX, textY + currentMessageObject.textHeight(transitionParams), currentMessageObject.textWidth, getThemedColor(Theme.key_chat_messageLinkIn), getThemedColor(Theme.key_chat_messageTextIn), supportTagsTouch.pressedPill(currentMessageObject.supportTagsRow), 1f);
+        SupportTagsSelection.draw(this, currentMessageObject.supportTagsRow, canvas, getThemedColor(Theme.key_chat_inTextSelectionHighlight), 1f);
     }
 
     public void drawMessageText(Canvas canvas, ArrayList<MessageObject.TextLayoutBlock> textLayoutBlocks, boolean origin, float alpha, boolean drawOnlyText) {
@@ -21543,6 +21545,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 drawMessageText(captionX, captionY, canvas, captionLayout.textLayoutBlocks, captionLayout.textXOffset, origin, alpha, true, false, true);
             }
             SupportTagsRow.draw(captionLayout.supportTagsRow, canvas, captionX, captionY + captionLayout.textHeight(transitionParams), captionLayout.textWidth, getThemedColor(Theme.key_chat_messageLinkIn), getThemedColor(Theme.key_chat_messageTextIn), supportTagsTouch.pressedPill(captionLayout.supportTagsRow), alpha);
+            SupportTagsSelection.draw(this, captionLayout.supportTagsRow, canvas, getThemedColor(Theme.key_chat_inTextSelectionHighlight), alpha);
         }
         if (restore != Integer.MIN_VALUE) {
             canvas.restoreToCount(restore);

@@ -56,6 +56,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.RichMessageLayout;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.supportmode.SupportTagsSelectionRules;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.FloatingActionMode;
 import org.telegram.ui.ActionBar.FloatingToolbar;
@@ -68,6 +69,7 @@ import org.telegram.ui.Components.CornerPath;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.RestrictedLanguagesSelectActivity;
+import org.telegram.ui.supportmode.SupportTagsSelection;
 
 import java.util.ArrayList;
 
@@ -443,6 +445,13 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
             } else {
                 startLine = (int) (coordsInParent[0] + textX + layoutBlock.xOffset + layout.getLineLeft(line));
                 endLine = (int) (coordsInParent[0] + textX + layoutBlock.xOffset + layout.getLineRight(line));
+            }
+            final Rect supportBounds = magnifierBounds(offset);
+            if (supportBounds != null) {
+                lineHeight = supportBounds.height();
+                newY = supportBounds.top + coordsInParent[1] - lineHeight - dp(8);
+                startLine = coordsInParent[0] + supportBounds.left;
+                endLine = coordsInParent[0] + supportBounds.right;
             }
             if (x < startLine) {
                 x = startLine;
@@ -1366,7 +1375,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
                     fillLayoutForOffset(selectionStart, layoutBlock);
                     Layout layout = layoutBlock.layout;
                     if (layout != null) {
-                        int start = selectionStart - layoutBlock.charOffset;
+                        int start = Math.min(selectionStart - layoutBlock.charOffset, layout.getText().length());
                         int line = layout.getLineForOffset(start);
                         float x = layout.getPrimaryHorizontal(start);
 
@@ -1546,6 +1555,10 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
 
     protected boolean canSelect(int newSelection) {
         return newSelection != selectionStart && newSelection != selectionEnd;
+    }
+
+    protected Rect magnifierBounds(int offset) {
+        return null;
     }
 
     protected boolean selectLayout(int x, int y) {
@@ -2254,6 +2267,9 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
             } else {
                 this.maybeSelectedView = null;
             }
+            if (maybeSelectedView != null && !maybeIsDescription && !maybeIsFactCheck && !maybeIsRich) {
+                SupportTagsSelection.extendArea(textArea, chatMessageCell);
+            }
         }
 
         @Override
@@ -2289,6 +2305,55 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
             if (html == null || html.length() == 0) return false;
             AndroidUtilities.addToClipboard(plain, html);
             return true;
+        }
+
+        private boolean selectsPlainText() {
+            return !isDescription && !isFactCheck && !isRich;
+        }
+
+        @Override
+        protected CharSequence getSelectedText() {
+            final CharSequence tags = selectsPlainText() ? SupportTagsSelection.selectedText(selectedView, getText(selectedView, false), selectionStart, selectionEnd) : null;
+            return tags != null ? tags : super.getSelectedText();
+        }
+
+        @Override
+        protected boolean canSelect(int newSelection) {
+            if (!super.canSelect(newSelection)) {
+                return false;
+            }
+            if (!selectsPlainText() || !SupportTagsSelection.movesInTags(selectedView, selectionStart, selectionEnd, movingHandleStart, newSelection)) {
+                return true;
+            }
+            final SupportTagsSelectionRules.Range range = SupportTagsSelectionRules.moved(selectionStart, selectionEnd, movingHandleStart, newSelection);
+            selectionStart = range.start;
+            selectionEnd = range.end;
+            movingHandleStart = range.movingStart;
+            AndroidUtilities.vibrateCursor(textSelectionOverlay);
+            invalidate();
+            return false;
+        }
+
+        @Override
+        protected void onOffsetChanged() {
+            final SupportTagsSelectionRules.Range range = selectsPlainText() ? SupportTagsSelection.expanded(selectedView, selectionStart, selectionEnd) : null;
+            if (range != null) {
+                selectionStart = range.start;
+                selectionEnd = range.end;
+            }
+        }
+
+        @Override
+        protected int[] offsetToCord(int offset) {
+            if (selectsPlainText() && SupportTagsSelection.coord(selectedView, selectionStart, selectionEnd, offset, textX, textY, tmpCoord)) {
+                return tmpCoord;
+            }
+            return super.offsetToCord(offset);
+        }
+
+        @Override
+        protected Rect magnifierBounds(int offset) {
+            return layoutBlock.selectionBounds;
         }
 
         @Override
@@ -2416,6 +2481,12 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
             boolean isDescription = maybe ? maybeIsDescription : this.isDescription;
             boolean isFactCheck = maybe ? maybeIsFactCheck : this.isFactCheck;
             boolean isRich = maybe ? maybeIsRich : this.isRich;
+            if (!isDescription && !isFactCheck && !isRich) {
+                final int tagOffset = SupportTagsSelection.offsetAt(cell, x + offsetX, y + offsetY, maybe);
+                if (tagOffset != SupportTagsSelection.NOT_TAGS) {
+                    return tagOffset;
+                }
+            }
             if (isDescription) {
                 lastLayout = cell.getDescriptionlayout();
             } else if (isFactCheck) {
@@ -2584,8 +2655,14 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
         @Override
         protected void fillLayoutForOffset(int offset, LayoutBlock layoutBlock, boolean maybe) {
             ChatMessageCell selectedView = maybe ? maybeSelectedView : this.selectedView;
+            layoutBlock.selectionBounds = null;
             if (selectedView == null) {
                 layoutBlock.layout = null;
+                return;
+            }
+            if (selectsPlainText() && SupportTagsSelection.isTagsOffset(selectedView, offset)) {
+                fillLayoutForOffset(SupportTagsSelection.bodyEnd(selectedView), layoutBlock, maybe);
+                layoutBlock.selectionBounds = SupportTagsSelection.handleBounds(selectedView, selectionStart, selectionEnd, offset);
                 return;
             }
             MessageObject messageObject = selectedView.getMessageObject();

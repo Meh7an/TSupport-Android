@@ -3,6 +3,7 @@ package org.telegram.ui.supportmode;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -16,8 +17,11 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.supportmode.SupportController;
+import org.telegram.messenger.supportmode.SupportTagsSelectionRules;
 import org.telegram.messenger.supportmode.SupportTrailingTags;
 import org.telegram.messenger.supportmode.SupportTrailingTagsRules;
+
+import java.util.List;
 
 public final class SupportTagsRow {
 
@@ -40,6 +44,7 @@ public final class SupportTagsRow {
     private int baseLastLineWidth;
     private float drawX;
     private float drawY;
+    private boolean drawn;
     public int height;
     public int width;
     public int lastRowWidth;
@@ -165,6 +170,46 @@ public final class SupportTagsRow {
         return -1;
     }
 
+    public void targets(List<SupportTagsSelectionRules.Target> out) {
+        out.clear();
+        if (!drawn) {
+            return;
+        }
+        for (int i = 0, size = layout.pills.size(); i < size; i++) {
+            final SupportTrailingTagsRules.Pill item = layout.pills.get(i);
+            if (item.isToggle()) {
+                continue;
+            }
+            final int start = footer.textEnd + footer.selectionStart(item.index);
+            final float top = drawY + dp(7) + item.row * (pillHeight + dp(4));
+            out.add(new SupportTagsSelectionRules.Target(start, start + footer.hashtags.get(item.index).length(), drawX + item.x, top, drawX + item.x + item.width, top + pillHeight));
+        }
+    }
+
+    public void drawSelection(Canvas canvas, int start, int end, int color, float alpha) {
+        if (!drawn || start >= end || alpha <= 0) {
+            return;
+        }
+        if (fillPaint == null) {
+            fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        fillPaint.setColor(ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * alpha)));
+        final float radius = pillHeight / 2f;
+        for (int i = 0, size = layout.pills.size(); i < size; i++) {
+            final SupportTrailingTagsRules.Pill item = layout.pills.get(i);
+            if (item.isToggle()) {
+                continue;
+            }
+            final int tagStart = footer.textEnd + footer.selectionStart(item.index);
+            if (Math.max(start, tagStart) >= Math.min(end, tagStart + footer.hashtags.get(item.index).length())) {
+                continue;
+            }
+            final float top = drawY + dp(7) + item.row * (pillHeight + dp(4));
+            pillRect.set(drawX + item.x, top, drawX + item.x + item.width, top + pillHeight);
+            canvas.drawRoundRect(pillRect, radius, radius, fillPaint);
+        }
+    }
+
     private void applyToText() {
         owner.textWidth = Math.max(baseTextWidth, width);
         owner.lastLineWidth = lastRowWidth;
@@ -213,6 +258,7 @@ public final class SupportTagsRow {
     private void draw(Canvas canvas, float x, float top, int areaWidth, int linkColor, int textColor, int pressedPill, float alpha) {
         drawX = x;
         drawY = top;
+        drawn = true;
         if (drawPaint == null) {
             drawPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
             fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
