@@ -109,6 +109,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.tl.TL_wallet;
 import org.telegram.messenger.utils.CountdownTimer;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
@@ -1173,8 +1174,8 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             .addIf(link != null, R.drawable.msg_share, getString(R.string.ShareFile), () -> {
                 onSharePressed(null);
             })
-            .addIf(canOfferOnchain(), R.drawable.input_suggest_paid_24, getString(R.string.GiftOfferToBuyMenu), this::showOnchainOfferSheet)
-            .addIf(walletTransaction == null && OnchainGiftOffers.canOfferOffchain(giftUnique), R.drawable.input_suggest_paid_24, getString(R.string.GiftOfferToBuyMenu), this::showGiftOfferSheet)
+            .addIf(canOfferOnchain() && !SupportController.getInstance(currentAccount).blocksPremiumOffers(), R.drawable.input_suggest_paid_24, getString(R.string.GiftOfferToBuyMenu), this::showOnchainOfferSheet)
+            .addIf(walletTransaction == null && OnchainGiftOffers.canOfferOffchain(giftUnique) && !SupportController.getInstance(currentAccount).blocksPremiumOffers(), R.drawable.input_suggest_paid_24, getString(R.string.GiftOfferToBuyMenu), this::showGiftOfferSheet)
             .addIf(canSetAsTheme(), R.drawable.msg_colors, getString(R.string.GiftThemesSetIn), this::openSetAsTheme)
             .addIf(walletCollectible == null && myProfile && savedStarGift != null && isMine(currentAccount, dialogId), savedStarGift != null && !savedStarGift.unsaved ? R.drawable.menu_hide_from_profile : R.drawable.menu_show_on_profile, getString(savedStarGift != null && !savedStarGift.unsaved ? R.string.Gift2HideFromProfile : R.string.Gift2ShowOnProfile), this::toggleShow)
             .addIf(walletCollectible == null && canTransfer() && !OnchainGiftSale.isOnchainLot(giftUnique), R.drawable.menu_transfer, getString(R.string.Gift2TransferOption), this::openTransfer)

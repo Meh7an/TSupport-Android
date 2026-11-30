@@ -140,6 +140,7 @@ import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.Components.blur3.utils.Blur3Utils;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Stories.recorder.HintView2;
+import org.telegram.ui.supportmode.SupportPremiumScreens;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -552,6 +553,8 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         } else {
             fillBusinessFeaturesList(premiumFeatures, currentAccount, false);
             fillBusinessFeaturesList(morePremiumFeatures, currentAccount, true);
+            SupportPremiumScreens.trimBusinessFeatures(currentAccount, premiumFeatures, false);
+            SupportPremiumScreens.trimBusinessFeatures(currentAccount, morePremiumFeatures, true);
 
             // preload
             QuickRepliesController.getInstance(currentAccount).load();
@@ -1451,7 +1454,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         statusRow = rowCount++;
         lastPaddingRow = rowCount++;
 
-        if (type == FEATURES_BUSINESS && getUserConfig().isPremium()) {
+        if (type == FEATURES_BUSINESS && getUserConfig().isPremium() && !getAccountInstance().getSupportController().blocksPremiumOffers()) {
             showAdsHeaderRow = rowCount++;
             showAdsRow = rowCount++;
             showAdsInfoRow = rowCount++;

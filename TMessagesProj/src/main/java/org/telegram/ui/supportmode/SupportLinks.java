@@ -16,6 +16,10 @@ public final class SupportLinks {
         return SupportController.getInstance(account).isActive() && SupportLinkRules.refusesTgLink(first, second);
     }
 
+    public static boolean refusesSettingsLink(int account, String first, String second) {
+        return SupportController.getInstance(account).blocksPremiumOffers() && SupportLinkRules.refusesSettingsLink(first, second);
+    }
+
     public static boolean refusesWalletLink(int account) {
         if (!SupportController.getInstance(account).isActive()) {
             return false;

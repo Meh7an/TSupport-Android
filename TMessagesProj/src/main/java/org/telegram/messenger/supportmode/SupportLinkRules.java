@@ -14,4 +14,11 @@ public final class SupportLinkRules {
         }
         return "calls".equalsIgnoreCase(first) || "post".equalsIgnoreCase(first);
     }
+
+    public static boolean refusesSettingsLink(String first, String second) {
+        if ("appearance".equalsIgnoreCase(first)) {
+            return "your-color".equalsIgnoreCase(second) || "color".equalsIgnoreCase(second);
+        }
+        return "stars".equalsIgnoreCase(first) || "send-gift".equalsIgnoreCase(first);
+    }
 }

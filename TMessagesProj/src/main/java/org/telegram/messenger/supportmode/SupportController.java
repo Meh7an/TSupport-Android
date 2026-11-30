@@ -154,6 +154,14 @@ public class SupportController extends BaseController {
         return isActive();
     }
 
+    public boolean blocksPremiumOffers() {
+        return isActive();
+    }
+
+    public boolean showsPremiumBadges() {
+        return SupportPremiumRules.showsPremiumBadges(isActive(), getMessagesController().premiumFeaturesBlocked());
+    }
+
     public SupportChatReads createChatReads(long dialogId, int chatMode) {
         if (!isActive()) {
             return SupportChatReads.UNRESTRICTED;

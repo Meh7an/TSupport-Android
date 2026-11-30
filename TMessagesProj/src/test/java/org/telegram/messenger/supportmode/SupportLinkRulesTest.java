@@ -48,6 +48,27 @@ public class SupportLinkRulesTest {
     }
 
     @Test
+    public void starsGiftAndColorSettingsLinksAreRefused() {
+        assertTrue(SupportLinkRules.refusesSettingsLink("stars", null));
+        assertTrue(SupportLinkRules.refusesSettingsLink("stars", "top-up"));
+        assertTrue(SupportLinkRules.refusesSettingsLink("Stars", "EARN"));
+        assertTrue(SupportLinkRules.refusesSettingsLink("send-gift", null));
+        assertTrue(SupportLinkRules.refusesSettingsLink("send-gift", "self"));
+        assertTrue(SupportLinkRules.refusesSettingsLink("appearance", "your-color"));
+        assertTrue(SupportLinkRules.refusesSettingsLink("Appearance", "COLOR"));
+    }
+
+    @Test
+    public void otherSettingsLinksStay() {
+        assertFalse(SupportLinkRules.refusesSettingsLink("premium", null));
+        assertFalse(SupportLinkRules.refusesSettingsLink("business", "do-not-hide-ads"));
+        assertFalse(SupportLinkRules.refusesSettingsLink("appearance", null));
+        assertFalse(SupportLinkRules.refusesSettingsLink("appearance", "themes"));
+        assertFalse(SupportLinkRules.refusesSettingsLink("my-profile", null));
+        assertFalse(SupportLinkRules.refusesSettingsLink(null, null));
+    }
+
+    @Test
     public void otherLinksStay() {
         assertFalse(SupportLinkRules.refusesTgLink("settings", null));
         assertFalse(SupportLinkRules.refusesTgLink("resolve", null));
