@@ -32,6 +32,14 @@ public class SupportLinkRulesTest {
     }
 
     @Test
+    public void callsLinksAreRefused() {
+        assertTrue(SupportLinkRules.refusesTgLink("calls", null));
+        assertTrue(SupportLinkRules.refusesTgLink("calls", "start-call"));
+        assertTrue(SupportLinkRules.refusesTgLink("Calls", "START-CALL"));
+        assertFalse(SupportLinkRules.refusesTgLink("call", null));
+    }
+
+    @Test
     public void otherLinksStay() {
         assertFalse(SupportLinkRules.refusesTgLink("settings", null));
         assertFalse(SupportLinkRules.refusesTgLink("resolve", null));

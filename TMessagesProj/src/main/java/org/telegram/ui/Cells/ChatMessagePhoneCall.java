@@ -18,6 +18,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
@@ -243,6 +244,9 @@ class ChatMessagePhoneCall {
             cell.otherY = dp(17);
         } else {
             cell.otherY = dp(19);
+        }
+        if (SupportController.getInstance(cell.currentAccount).blocksCalls()) {
+            return;
         }
         cell.setDrawableBounds(phone, cell.otherX + (LocaleController.isRTL ? 0 : cell.backgroundWidth - dp(70)) + dp((idx == 0 ? 1 : 0)), cell.otherY);
         phone.draw(canvas);

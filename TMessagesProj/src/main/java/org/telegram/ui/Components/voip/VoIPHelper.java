@@ -37,6 +37,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.voip.Instance;
 import org.telegram.messenger.voip.VoIPService;
 import org.telegram.tgnet.ConnectionsManager;
@@ -74,7 +75,14 @@ public class VoIPHelper {
 
 	private static final int VOIP_SUPPORT_ID = 4244000;
 
+	private static boolean blocksCalls(AccountInstance accountInstance) {
+		return SupportController.getInstance(accountInstance == null ? UserConfig.selectedAccount : accountInstance.getCurrentAccount()).blocksCalls();
+	}
+
 	public static void startCall(TLRPC.User user, boolean videoCall, boolean canVideoCall, final Activity activity, TLRPC.UserFull userFull, AccountInstance accountInstance) {
+		if (blocksCalls(accountInstance)) {
+			return;
+		}
 		if (accountInstance == null ? MessagesController.getInstance(UserConfig.selectedAccount).isFrozen() : accountInstance.getMessagesController().isFrozen()) {
 			AccountFrozenAlert.show(accountInstance == null ? UserConfig.selectedAccount : accountInstance.getCurrentAccount());
 			return;
@@ -127,7 +135,7 @@ public class VoIPHelper {
 	}
 
 	public static void startCall(TLRPC.Chat chat, TLRPC.InputPeer peer, String hash, boolean createCall, Boolean checkJoiner, Activity activity, BaseFragment fragment, AccountInstance accountInstance) {
-		if (activity == null) {
+		if (activity == null || blocksCalls(accountInstance)) {
 			return;
 		}
 		if (ConnectionsManager.getInstance(UserConfig.selectedAccount).getConnectionState() != ConnectionsManager.ConnectionStateConnected) {
@@ -251,7 +259,7 @@ public class VoIPHelper {
 		joinConference(activity, account, inputGroupCall, videoCall, preloadedCall, null);
 	}
 	public static void joinConference(Activity activity, int account, TLRPC.InputGroupCall inputGroupCall, boolean videoCall, TLRPC.GroupCall preloadedCall, HashSet<Long> inviteUsers) {
-		if (activity == null) {
+		if (activity == null || SupportController.getInstance(account).blocksCalls()) {
 			return;
 		}
 
@@ -819,7 +827,7 @@ public class VoIPHelper {
 	}
 
     public static void showGroupCallAlert(BaseFragment fragment, TLRPC.Chat currentChat, TLRPC.InputPeer peer, boolean recreate, AccountInstance accountInstance) {
-		if (fragment == null || fragment.getParentActivity() == null) {
+		if (fragment == null || fragment.getParentActivity() == null || blocksCalls(accountInstance)) {
 			return;
 		}
 		JoinCallAlert.checkFewUsers(fragment.getParentActivity(), -currentChat.id, accountInstance, param -> startCall(currentChat, peer, null, true, fragment.getParentActivity(), fragment, accountInstance));

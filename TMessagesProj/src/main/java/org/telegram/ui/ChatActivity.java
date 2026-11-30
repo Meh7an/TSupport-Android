@@ -4400,7 +4400,7 @@ public class ChatActivity extends BaseFragment implements
                 audioCallIconItem = menu.lazilyAddItem(call, R.drawable.call, themeDelegate);
                 audioCallIconItem.setContentDescription(LocaleController.getString(R.string.Call));
                 userFull = getMessagesController().getUserFull(currentUser.id);
-                if (userFull != null && userFull.phone_calls_available) {
+                if (canShowCallItems(userFull)) {
                     showAudioCallAsIcon = !inPreviewMode;
                     audioCallIconItem.setVisibility(View.VISIBLE);
                 } else {
@@ -4540,7 +4540,7 @@ public class ChatActivity extends BaseFragment implements
             if (currentUser != null && chatMode != MODE_SAVED) {
                 headerItem.lazilyAddSubItem(call, R.drawable.msg_callback, LocaleController.getString(R.string.Call));
                 headerItem.lazilyAddSubItem(video_call, R.drawable.msg_videocall, LocaleController.getString(R.string.VideoCall));
-                if (userFull != null && userFull.phone_calls_available) {
+                if (canShowCallItems(userFull)) {
                     headerItem.showSubItem(call);
                     if (userFull.video_calls_available) {
                         headerItem.showSubItem(video_call);
@@ -19637,7 +19637,7 @@ public class ChatActivity extends BaseFragment implements
                     TLRPC.UserFull userInfo = getCurrentUserInfo();
                     if (showAudioCallAsIcon) {
                         headerItem.hideSubItem(call);
-                    } else if (userInfo != null && userInfo.phone_calls_available) {
+                    } else if (canShowCallItems(userInfo)) {
                         headerItem.showSubItem(call, true);
                     }
                 }
@@ -25408,8 +25408,8 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 if (headerItem != null) {
-                    showAudioCallAsIcon = userInfo.phone_calls_available && !inPreviewMode;
-                    if (userInfo.phone_calls_available) {
+                    showAudioCallAsIcon = canShowCallItems(userInfo) && !inPreviewMode;
+                    if (canShowCallItems(userInfo)) {
                         if (showAudioCallAsIcon) {
                             if (audioCallIconItem != null) {
                                 View item = audioCallIconItem.createView();
@@ -31379,7 +31379,7 @@ public class ChatActivity extends BaseFragment implements
         supportClaimToken = SupportClaimScreens.updateChat(this, supportClaimToken, !paused);
         if (currentUser != null && audioCallIconItem != null) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(currentUser.id);
-            if (userFull != null && userFull.phone_calls_available) {
+            if (canShowCallItems(userFull)) {
                 showAudioCallAsIcon = !inPreviewMode;
                 audioCallIconItem.setVisibility(View.VISIBLE);
             } else {
@@ -32560,7 +32560,7 @@ public class ChatActivity extends BaseFragment implements
                 TLRPC.TL_messageActionPaymentRefunded action = (TLRPC.TL_messageActionPaymentRefunded) message.messageOwner.action;
                 StarsIntroActivity.showTransactionSheet(getContext(), currentAccount, message.messageOwner.date, action, resourceProvider);
                 return true;
-            } else if (message.messageOwner.action instanceof TLRPC.TL_messageActionGroupCall || message.messageOwner.action instanceof TLRPC.TL_messageActionInviteToGroupCall || message.messageOwner.action instanceof TLRPC.TL_messageActionGroupCallScheduled) {
+            } else if ((message.messageOwner.action instanceof TLRPC.TL_messageActionGroupCall || message.messageOwner.action instanceof TLRPC.TL_messageActionInviteToGroupCall || message.messageOwner.action instanceof TLRPC.TL_messageActionGroupCallScheduled) && !getAccountInstance().getSupportController().blocksCalls()) {
                 if (getParentActivity() == null) {
                     return false;
                 }
@@ -37375,7 +37375,11 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public ChatObject.Call getGroupCall() {
-        return chatMode == 0 && groupCall != null && groupCall.call instanceof TLRPC.TL_groupCall ? groupCall : null;
+        return chatMode == 0 && groupCall != null && groupCall.call instanceof TLRPC.TL_groupCall && !getAccountInstance().getSupportController().blocksCalls() ? groupCall : null;
+    }
+
+    private boolean canShowCallItems(TLRPC.UserFull userFull) {
+        return userFull != null && userFull.phone_calls_available && !getAccountInstance().getSupportController().blocksCalls();
     }
 
     public TLRPC.UserFull getCurrentUserInfo() {
@@ -41377,6 +41381,9 @@ public class ChatActivity extends BaseFragment implements
         public void didPressOther(ChatMessageCell cell, float otherX, float otherY) {
             MessageObject messageObject = cell.getMessageObject();
             if (messageObject.type == MessageObject.TYPE_PHONE_CALL) {
+                if (getAccountInstance().getSupportController().blocksCalls()) {
+                    return;
+                }
                 if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionConferenceCall) {
                     final TLRPC.TL_messageActionConferenceCall action = (TLRPC.TL_messageActionConferenceCall) messageObject.messageOwner.action;
                     final HashSet<Long> participants = new HashSet<>();
@@ -46705,7 +46712,7 @@ public class ChatActivity extends BaseFragment implements
                 options.addText(getString(R.string.NumberNotOnTelegram), 13);
             } else {
                 options.add(R.drawable.msg_discussion, getString(R.string.SendMessage), () -> presentFragment(ChatActivity.of(user.id)));
-                if (!UserObject.isUserSelf(user)) {
+                if (!UserObject.isUserSelf(user) && !getAccountInstance().getSupportController().blocksCalls()) {
                     options.add(R.drawable.msg_calls, getString(R.string.VoiceCallViaTelegram), () -> {
                         VoIPHelper.startCall(user, false, userInfo != null && userInfo.video_calls_available, getParentActivity(), userInfo, getAccountInstance());
                     });
@@ -47592,9 +47599,11 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (selectedObject.messageOwner.action instanceof TLRPC.TL_messageActionPhoneCall) {
                     TLRPC.TL_messageActionPhoneCall call = (TLRPC.TL_messageActionPhoneCall) message.messageOwner.action;
-                    items.add((call.reason instanceof TLRPC.TL_phoneCallDiscardReasonMissed || call.reason instanceof TLRPC.TL_phoneCallDiscardReasonBusy) && !message.isOutOwner() ? LocaleController.getString(R.string.CallBack) : LocaleController.getString(R.string.CallAgain));
-                    options.add(OPTION_CALL_AGAIN);
-                    icons.add(R.drawable.msg_callback);
+                    if (!getAccountInstance().getSupportController().blocksCalls()) {
+                        items.add((call.reason instanceof TLRPC.TL_phoneCallDiscardReasonMissed || call.reason instanceof TLRPC.TL_phoneCallDiscardReasonBusy) && !message.isOutOwner() ? LocaleController.getString(R.string.CallBack) : LocaleController.getString(R.string.CallAgain));
+                        options.add(OPTION_CALL_AGAIN);
+                        icons.add(R.drawable.msg_callback);
+                    }
                     if (VoIPHelper.canRateCall(call)) {
                         items.add(LocaleController.getString(R.string.CallMessageReportProblem));
                         options.add(OPTION_RATE_CALL);

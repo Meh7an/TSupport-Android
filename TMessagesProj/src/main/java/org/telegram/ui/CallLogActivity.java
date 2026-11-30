@@ -47,6 +47,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_phone;
@@ -1754,7 +1755,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 						return;
 					}
 					VoIPHelper.startCall(user, video, userFull != null && userFull.video_calls_available, getParentActivity(), userFull, AccountInstance.getInstance(account));
-				} else {
+				} else if (!SupportController.getInstance(account).blocksCalls()) {
 					final TL_phone.createConferenceCall req = new TL_phone.createConferenceCall();
 					req.random_id = Utilities.random.nextInt();
 					ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
@@ -1801,6 +1802,9 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	}
 
 	public static void createCallLink(Context context, int currentAccount, Theme.ResourcesProvider resourceProvider, Runnable done) {
+		if (SupportController.getInstance(currentAccount).blocksCalls()) {
+			return;
+		}
 		final AlertDialog progressDialog = new AlertDialog(context, AlertDialog.ALERT_TYPE_SPINNER);
 		progressDialog.showDelayed(500);
 

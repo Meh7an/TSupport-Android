@@ -2692,7 +2692,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             searchQuery = "";
                                         }
                                     } else if ((url.startsWith("tg:calllog") || url.startsWith("tg://calllog"))) {
-                                        showCallLog = true;
+                                        showCallLog = !SupportController.getInstance(intentAccount[0]).blocksCalls();
                                     } else if ((url.startsWith("tg:call") || url.startsWith("tg://call"))) {
                                         if (UserConfig.getInstance(currentAccount).isClientActivated()) {
                                             final String extraForceCall = "extra_force_call";

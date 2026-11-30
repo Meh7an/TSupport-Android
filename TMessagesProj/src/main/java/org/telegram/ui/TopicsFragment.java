@@ -2885,7 +2885,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
     @Override
     public ChatObject.Call getGroupCall() {
-        return groupCall != null && groupCall.call instanceof TLRPC.TL_groupCall ? groupCall : null;
+        return groupCall != null && groupCall.call instanceof TLRPC.TL_groupCall && !getAccountInstance().getSupportController().blocksCalls() ? groupCall : null;
     }
 
     @Override

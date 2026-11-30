@@ -16,6 +16,9 @@ import org.telegram.ui.Components.voip.VoIPHelper;
 public final class VoIPPendingCall {
 
     public static VoIPPendingCall startOrSchedule(Activity activity, long userId, boolean video, AccountInstance accountInstance) {
+        if (accountInstance.getSupportController().blocksCalls()) {
+            return null;
+        }
         return new VoIPPendingCall(activity, userId, video, 1000, accountInstance);
     }
 

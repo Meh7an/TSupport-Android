@@ -81,6 +81,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.Utilities;
 import org.telegram.utils.pip.PipEnvironment;
 import org.telegram.ui.Components.voip.VoIPPipContent;
@@ -1098,6 +1099,9 @@ public class VoIPFragment implements
             @Override
             public void onAccept() {
                 if (currentState == VoIPService.STATE_BUSY) {
+                    if (SupportController.getInstance(currentAccount).blocksCalls()) {
+                        return;
+                    }
                     Intent intent = new Intent(activity, VoIPService.class);
                     intent.putExtra("user_id", callingUser.id);
                     intent.putExtra("is_outgoing", true);
@@ -1938,6 +1942,9 @@ public class VoIPFragment implements
                                     .setMessage(AndroidUtilities.replaceTags(message))
                                     .setNegativeButton(LocaleController.getString(R.string.Cancel), (dialogInterface, i) -> windowView.finish())
                                     .setPositiveButton(LocaleController.getString(R.string.VoipPeerVideoOutdatedMakeVoice), (dialogInterface, i) -> {
+                                        if (SupportController.getInstance(currentAccount).blocksCalls()) {
+                                            return;
+                                        }
                                         callAgain[0] = true;
                                         currentState = VoIPService.STATE_BUSY;
                                         Intent intent = new Intent(activity, VoIPService.class);

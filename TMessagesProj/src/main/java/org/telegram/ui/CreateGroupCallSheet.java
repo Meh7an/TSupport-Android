@@ -20,6 +20,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_phone;
@@ -170,7 +171,7 @@ public class CreateGroupCallSheet extends BottomSheetWithRecyclerListView {
 
     private boolean creatingCall;
     private void createCall(boolean video) {
-        if (creatingCall) return;
+        if (creatingCall || SupportController.getInstance(currentAccount).blocksCalls()) return;
         creatingCall = true;
 
         final ButtonWithCounterView button = video ? videoButton : voiceButton;

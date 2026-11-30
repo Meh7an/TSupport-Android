@@ -1150,7 +1150,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 if (call.call instanceof TLRPC.TL_groupCallDiscarded) {
                     dismiss();
                 } else {
-                    if (creatingServiceTime == 0 && (muteButtonState == MUTE_BUTTON_STATE_CANCEL_REMINDER || muteButtonState == MUTE_BUTTON_STATE_START_NOW || muteButtonState == MUTE_BUTTON_STATE_SET_REMINDER) && !call.isScheduled()) {
+                    if (creatingServiceTime == 0 && (muteButtonState == MUTE_BUTTON_STATE_CANCEL_REMINDER || muteButtonState == MUTE_BUTTON_STATE_START_NOW || muteButtonState == MUTE_BUTTON_STATE_SET_REMINDER) && !call.isScheduled() && !accountInstance.getSupportController().blocksCalls()) {
                         try {
                             Intent intent = new Intent(parentActivity, VoIPService.class);
                             intent.putExtra("chat_id", getChatId());

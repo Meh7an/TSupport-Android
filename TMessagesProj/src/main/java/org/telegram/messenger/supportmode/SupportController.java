@@ -146,6 +146,10 @@ public class SupportController extends BaseController {
         return isActive();
     }
 
+    public boolean blocksCalls() {
+        return isActive();
+    }
+
     public SupportChatReads createChatReads(long dialogId, int chatMode) {
         if (!isActive()) {
             return SupportChatReads.UNRESTRICTED;

@@ -23,6 +23,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.voip.VoIPService;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
@@ -64,6 +65,9 @@ public class GroupCallSheet {
     }
 
     public static void show(Context context, int currentAccount, long dialogId, TLRPC.InputGroupCall inputGroupCall, Browser.Progress progress) {
+        if (SupportController.getInstance(currentAccount).blocksCalls()) {
+            return;
+        }
         if (VoIPService.getSharedInstance() != null) {
             final VoIPService voip = VoIPService.getSharedInstance();
             if (voip.conference != null) {
