@@ -63,6 +63,7 @@ import org.telegram.messenger.support.LongSparseLongArray;
 import org.telegram.messenger.supportmode.SupportChatOrder;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.supportmode.SupportDraftRules;
+import org.telegram.messenger.supportmode.SupportMainTabs;
 import org.telegram.messenger.supportmode.SupportOutgoingOnlyFilter;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
 import org.telegram.messenger.voip.GroupCallMessagesController;
@@ -22169,6 +22170,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     /** The news_feed app config: the News main tab offered to this user (else Contacts, and the optional Calls tab, as before it). */
     public boolean newsFeedAllowed() {
+        if (getSupportController().isActive()) {
+            return false;
+        }
         final String v = config.newsFeed.get();
         if (v == null) return false;
         switch (v) {
@@ -22184,7 +22188,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     /** The Calls main tab takes the place of Settings: the user turned it on, and News are not there instead. */
     public boolean callsTabShown() {
-        return getUserConfig().showCallsTab && !newsFeedAllowed();
+        return SupportMainTabs.showsCallsPage(getSupportController().isActive(), getUserConfig().showCallsTab && !newsFeedAllowed());
     }
 
     /** The speech_to_text app config: on-device speech recognition offered to this user. */

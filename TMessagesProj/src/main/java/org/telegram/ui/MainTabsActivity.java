@@ -54,6 +54,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.supportmode.SupportMainTabs;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -140,6 +141,27 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private boolean optionalTabsPending;
     /** Pages of a kind that is no longer theirs: each is dropped once the pager rests on another page, see {@link #checkReplacedFragments}. */
     private final boolean[] replaceFragmentAtPosition = new boolean[TABS_COUNT];
+
+    private Boolean supportTabs;
+
+    private boolean isSupportTabs() {
+        if (supportTabs == null) {
+            supportTabs = getAccountInstance().getSupportController().isActive();
+        }
+        return supportTabs;
+    }
+
+    private int tabPosition(int index) {
+        return SupportMainTabs.pagerPosition(isSupportTabs(), indexToPosition(index));
+    }
+
+    public int callsOrSettingsPosition() {
+        return SupportMainTabs.pagerPosition(isSupportTabs(), POSITION_CALLS_OR_SETTINGS);
+    }
+
+    private boolean showsTab(int index) {
+        return SupportMainTabs.showsTab(isSupportTabs(), newsTabShown, callsTabShown, index);
+    }
 
     private static final int ANIMATOR_ID_TABS_VISIBLE = 0;
     private final BoolAnimator animatorTabsVisible = new BoolAnimator(ANIMATOR_ID_TABS_VISIBLE,
@@ -391,6 +413,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.addTabToIgnoreClick(tabs[INDEX_CONTACTS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_CALLS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_PROFILE]);
+        if (isSupportTabs()) {
+            tabs[INDEX_SETTINGS].setOnLongClickListener(this::openAccountSelector);
+            tabsView.addTabToIgnoreClick(tabs[INDEX_SETTINGS]);
+        }
 
         for (final int index : TABS_ORDER) {
             final GlassTabView view = tabs[index];
@@ -400,7 +426,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     return;
                 }
 
-                final int position = indexToPosition(index); // News moves Chats: the position is the one now
+                final int position = tabPosition(index); // News moves Chats: the position is the one now
 
                 if (viewPager.getCurrentPosition() == position) {
                     final BaseFragment fragment = getCurrentVisibleFragment();
@@ -415,7 +441,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             });
 
             tabsView.addView(tabs[index]);
-            tabsView.setViewVisible(view, true, false);
+            tabsView.setViewVisible(view, showsTab(index), false);
         }
         checkUi_optionalTabsVisible(false);
 
@@ -845,7 +871,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     protected int getFragmentsCount() {
-        return TABS_COUNT;
+        return SupportMainTabs.pageCount(isSupportTabs());
     }
 
     @Override
@@ -884,6 +910,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     protected BaseFragment createBaseFragmentAt(int position) {
+        position = SupportMainTabs.stockPosition(isSupportTabs(), position);
         if (position == positionNewsOrContacts()) {
             if (newsTabShown) {
                 return new NewsActivity();
@@ -936,13 +963,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public void selectTab(int position, boolean animated) {
         for (int a = 0; a < tabs.length; a++) {
             GlassTabView tab = tabs[a];
-            tab.setSelected(indexToPosition(a) == position, animated);
+            tab.setSelected(tabPosition(a) == position, animated);
         }
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
         for (int index = 0; index < tabs.length; index++) {
-            final int position = indexToPosition(index);
+            final int position = tabPosition(index);
             final float visibility = Math.max(0, 1f - Math.abs(position - animatedPosition));
             tabs[index].setGestureSelectedOverride(visibility, allow);
         }
@@ -1171,10 +1198,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private void checkUi_optionalTabsVisible(boolean animated) {
         if (tabsView != null) {
-            tabsView.setViewVisible(tabs[INDEX_NEWS], newsTabShown, animated);
-            tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown, animated);
-            tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callsTabShown, animated);
-            tabsView.setViewVisible(tabs[INDEX_CALLS], callsTabShown, animated);
+            tabsView.setViewVisible(tabs[INDEX_NEWS], showsTab(INDEX_NEWS), animated);
+            tabsView.setViewVisible(tabs[INDEX_CONTACTS], showsTab(INDEX_CONTACTS), animated);
+            tabsView.setViewVisible(tabs[INDEX_SETTINGS], showsTab(INDEX_SETTINGS), animated);
+            tabsView.setViewVisible(tabs[INDEX_CALLS], showsTab(INDEX_CALLS), animated);
         }
     }
 
@@ -1326,7 +1353,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private boolean accountSwitchHintShown;
 
     private void showAccountChangeHint() {
-        if (accountSwitchHintShown) return;
+        if (accountSwitchHintShown || isSupportTabs()) return;
 
         if (accountSwitchHint == null && HintsController.Hint.AccountSwitchHint.show()) {
             AndroidUtilities.runOnUIThread(() -> {
