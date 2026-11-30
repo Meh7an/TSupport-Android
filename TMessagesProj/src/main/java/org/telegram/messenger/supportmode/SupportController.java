@@ -130,6 +130,16 @@ public class SupportController extends BaseController {
         return local != null && local.isCollapseMiddleTags();
     }
 
+    public boolean allowsAutoDownload(boolean stored) {
+        final SupportSettings local = getSettings();
+        return SupportQuietRules.allows(stored, local != null, local != null && local.isAutomaticMediaDownload());
+    }
+
+    public boolean allowsInAppAlert(boolean stored) {
+        final SupportSettings local = getSettings();
+        return SupportQuietRules.allows(stored, local != null, local != null && local.isInAppNotifications());
+    }
+
     public void holdTags(long dialogId, boolean hold) {
         if (hold) {
             tagsHeldDialogs.add(dialogId);
@@ -312,6 +322,15 @@ public class SupportController extends BaseController {
         local.setHideChatsWithoutIncomingMessages(value);
         getMessagesController().sortDialogs(null);
         getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+    }
+
+    public void setAutomaticMediaDownload(boolean value) {
+        final SupportSettings local = getSettings();
+        if (local == null) {
+            return;
+        }
+        local.setAutomaticMediaDownload(value);
+        getDownloadController().checkAutodownloadSettings();
     }
 
     public void setFixChatsOrder(boolean value) {

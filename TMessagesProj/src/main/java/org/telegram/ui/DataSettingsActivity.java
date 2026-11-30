@@ -146,10 +146,11 @@ public class DataSettingsActivity extends BaseFragment {
             storageNumRow = rowCount++;
         }
         usageSection2Row = rowCount++;
-        mediaDownloadSectionRow = rowCount++;
-        mobileRow = rowCount++;
-        wifiRow = rowCount++;
-        roamingRow = rowCount++;
+        final boolean autoDownload = !SupportController.getInstance(currentAccount).isActive();
+        mediaDownloadSectionRow = autoDownload ? rowCount++ : -1;
+        mobileRow = autoDownload ? rowCount++ : -1;
+        wifiRow = autoDownload ? rowCount++ : -1;
+        roamingRow = autoDownload ? rowCount++ : -1;
         DownloadController dc = getDownloadController();
         boolean isDefault = !(
             !dc.lowPreset.equals(dc.getCurrentRoamingPreset()) || dc.lowPreset.isEnabled() != dc.roamingPreset.enabled ||
@@ -157,7 +158,7 @@ public class DataSettingsActivity extends BaseFragment {
             !dc.highPreset.equals(dc.getCurrentWiFiPreset()) || dc.highPreset.isEnabled() != dc.wifiPreset.enabled
         );
         int wasResetDownloadRow = resetDownloadRow;
-        resetDownloadRow = isDefault ? -1 : rowCount++;
+        resetDownloadRow = isDefault || !autoDownload ? -1 : rowCount++;
         if (listAdapter != null && !fullNotify) {
             if (wasResetDownloadRow < 0 && resetDownloadRow >= 0) {
                 listAdapter.notifyItemChanged(roamingRow);
@@ -169,7 +170,7 @@ public class DataSettingsActivity extends BaseFragment {
                 fullNotify = true;
             }
         }
-        mediaDownloadSection2Row = rowCount++;
+        mediaDownloadSection2Row = autoDownload ? rowCount++ : -1;
 
         saveToGallerySectionRow = rowCount++;
         saveToGalleryPeerRow = rowCount++;

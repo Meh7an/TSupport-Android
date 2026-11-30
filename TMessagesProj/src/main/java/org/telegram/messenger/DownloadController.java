@@ -474,17 +474,17 @@ public class DownloadController extends BaseController implements NotificationCe
         int[] masksArray;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
+            if (!isEnabled(wifiPreset)) {
                 return 0;
             }
             masksArray = getCurrentWiFiPreset().mask;
         } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
+            if (!isEnabled(roamingPreset)) {
                 return 0;
             }
             masksArray = getCurrentRoamingPreset().mask;
         } else {
-            if (!mobilePreset.enabled) {
+            if (!isEnabled(mobilePreset)) {
                 return 0;
             }
             masksArray = getCurrentMobilePreset().mask;
@@ -509,7 +509,7 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     protected int getAutodownloadMaskAll() {
-        if (!mobilePreset.enabled && !roamingPreset.enabled && !wifiPreset.enabled) {
+        if (!isEnabled(mobilePreset) && !isEnabled(roamingPreset) && !isEnabled(wifiPreset)) {
             return 0;
         }
         int mask = 0;
@@ -628,18 +628,18 @@ public class DownloadController extends BaseController implements NotificationCe
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
+            if (!isEnabled(wifiPreset)) {
                 return false;
             }
             preset = getCurrentWiFiPreset();
 
         } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
+            if (!isEnabled(roamingPreset)) {
                 return false;
             }
             preset = getCurrentRoamingPreset();
         } else {
-            if (!mobilePreset.enabled) {
+            if (!isEnabled(mobilePreset)) {
                 return false;
             }
             preset = getCurrentMobilePreset();
@@ -737,18 +737,18 @@ public class DownloadController extends BaseController implements NotificationCe
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
+            if (!isEnabled(wifiPreset)) {
                 return 0;
             }
             preset = getCurrentWiFiPreset();
 
         } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
+            if (!isEnabled(roamingPreset)) {
                 return 0;
             }
             preset = getCurrentRoamingPreset();
         } else {
-            if (!mobilePreset.enabled) {
+            if (!isEnabled(mobilePreset)) {
                 return 0;
             }
             preset = getCurrentMobilePreset();
@@ -827,18 +827,18 @@ public class DownloadController extends BaseController implements NotificationCe
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
+            if (!isEnabled(wifiPreset)) {
                 return 0;
             }
             preset = getCurrentWiFiPreset();
 
         } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
+            if (!isEnabled(roamingPreset)) {
                 return 0;
             }
             preset = getCurrentRoamingPreset();
         } else {
-            if (!mobilePreset.enabled) {
+            if (!isEnabled(mobilePreset)) {
                 return 0;
             }
             preset = getCurrentMobilePreset();
@@ -908,18 +908,18 @@ public class DownloadController extends BaseController implements NotificationCe
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
+            if (!isEnabled(wifiPreset)) {
                 return 0;
             }
             preset = getCurrentWiFiPreset();
 
         } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
+            if (!isEnabled(roamingPreset)) {
                 return 0;
             }
             preset = getCurrentRoamingPreset();
         } else {
-            if (!mobilePreset.enabled) {
+            if (!isEnabled(mobilePreset)) {
                 return 0;
             }
             preset = getCurrentMobilePreset();
@@ -990,18 +990,18 @@ public class DownloadController extends BaseController implements NotificationCe
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
+            if (!isEnabled(wifiPreset)) {
                 return 0;
             }
             preset = getCurrentWiFiPreset();
 
         } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
+            if (!isEnabled(roamingPreset)) {
                 return 0;
             }
             preset = getCurrentRoamingPreset();
         } else {
-            if (!mobilePreset.enabled) {
+            if (!isEnabled(mobilePreset)) {
                 return 0;
             }
             preset = getCurrentMobilePreset();
@@ -1024,18 +1024,22 @@ public class DownloadController extends BaseController implements NotificationCe
     protected boolean canDownloadNextTrack() {
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
-            return wifiPreset.enabled && getCurrentWiFiPreset().preloadMusic;
+            return isEnabled(wifiPreset) && getCurrentWiFiPreset().preloadMusic;
         } else if (networkType == StatsController.TYPE_ROAMING) {
-            return roamingPreset.enabled && getCurrentRoamingPreset().preloadMusic;
+            return isEnabled(roamingPreset) && getCurrentRoamingPreset().preloadMusic;
         } else {
-            return mobilePreset.enabled && getCurrentMobilePreset().preloadMusic;
+            return isEnabled(mobilePreset) && getCurrentMobilePreset().preloadMusic;
         }
+    }
+
+    private boolean isEnabled(Preset preset) {
+        return getSupportController().allowsAutoDownload(preset.enabled);
     }
 
     public int getCurrentDownloadMask() {
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
+            if (!isEnabled(wifiPreset)) {
                 return 0;
             }
             int mask = 0;
@@ -1044,7 +1048,7 @@ public class DownloadController extends BaseController implements NotificationCe
             }
             return mask;
         } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
+            if (!isEnabled(roamingPreset)) {
                 return 0;
             }
             int mask = 0;
@@ -1053,7 +1057,7 @@ public class DownloadController extends BaseController implements NotificationCe
             }
             return mask;
         } else {
-            if (!mobilePreset.enabled) {
+            if (!isEnabled(mobilePreset)) {
                 return 0;
             }
             int mask = 0;
@@ -1752,18 +1756,18 @@ public class DownloadController extends BaseController implements NotificationCe
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
+            if (!isEnabled(wifiPreset)) {
                 return false;
             }
             preset = getCurrentWiFiPreset();
 
         } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
+            if (!isEnabled(roamingPreset)) {
                 return false;
             }
             preset = getCurrentRoamingPreset();
         } else {
-            if (!mobilePreset.enabled) {
+            if (!isEnabled(mobilePreset)) {
                 return false;
             }
             preset = getCurrentMobilePreset();

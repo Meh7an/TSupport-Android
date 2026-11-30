@@ -14,6 +14,7 @@ public final class SupportTrimRules {
     private static final int SETTINGS_WALLET = 25;
 
     private static final int SEARCH_CALL_SETTINGS = 5;
+    private static final int SEARCH_IN_APP_NOTIFICATIONS = 7;
     private static final int SEARCH_CONTACT_JOINED = 8;
     private static final int SEARCH_CLEAR_PAYMENT_INFO = 113;
     private static final int SEARCH_DELETE_SYNCED_CONTACTS = 115;
@@ -21,6 +22,11 @@ public final class SupportTrimRules {
     private static final int SEARCH_SUGGEST_CONTACTS = 117;
     private static final int SEARCH_MAP_PREVIEW_PROVIDER = 118;
     private static final int SEARCH_SECRET_LINK_PREVIEWS = 119;
+    private static final int SEARCH_AUTO_DOWNLOAD = 207;
+    private static final int SEARCH_AUTO_DOWNLOAD_MOBILE = 208;
+    private static final int SEARCH_AUTO_DOWNLOAD_WIFI = 209;
+    private static final int SEARCH_AUTO_DOWNLOAD_ROAMING = 210;
+    private static final int SEARCH_AUTO_DOWNLOAD_RESET = 211;
     private static final int SEARCH_ASK_QUESTION = 402;
     private static final int SEARCH_EDIT_NAME = 500;
     private static final int SEARCH_CHANGE_PHONE_NUMBER = 501;
@@ -32,7 +38,9 @@ public final class SupportTrimRules {
     private static final int[] HIDDEN_SEARCH_RESULTS = {
         SEARCH_CALL_SETTINGS, SEARCH_CONTACT_JOINED, SEARCH_CLEAR_PAYMENT_INFO, SEARCH_DELETE_SYNCED_CONTACTS,
         SEARCH_SYNC_CONTACTS, SEARCH_SUGGEST_CONTACTS, SEARCH_MAP_PREVIEW_PROVIDER, SEARCH_SECRET_LINK_PREVIEWS,
-        SEARCH_ASK_QUESTION, SEARCH_EDIT_NAME, SEARCH_CHANGE_PHONE_NUMBER
+        SEARCH_ASK_QUESTION, SEARCH_EDIT_NAME, SEARCH_CHANGE_PHONE_NUMBER, SEARCH_IN_APP_NOTIFICATIONS,
+        SEARCH_AUTO_DOWNLOAD, SEARCH_AUTO_DOWNLOAD_MOBILE, SEARCH_AUTO_DOWNLOAD_WIFI, SEARCH_AUTO_DOWNLOAD_ROAMING,
+        SEARCH_AUTO_DOWNLOAD_RESET
     };
 
     private SupportTrimRules() {

@@ -34,8 +34,15 @@ public class SupportTrimRulesTest {
     }
 
     @Test
+    public void inAppNotificationsAndAutoDownloadLeaveSearch() {
+        for (int guid : new int[]{7, 207, 208, 209, 210, 211}) {
+            assertTrue(String.valueOf(guid), SupportTrimRules.hidesSearchResult(guid));
+        }
+    }
+
+    @Test
     public void addAccountPrivacyCallsDataCallItemsAndSupportResultsStayInSearch() {
-        for (int guid : new int[]{502, 1, 106, 122, 121, 217, 218, 219, 111, 403, 404, 4240, 4253}) {
+        for (int guid : new int[]{502, 1, 106, 122, 121, 217, 218, 219, 111, 403, 404, 4240, 4253, 4254, 4255, 206, 212}) {
             assertFalse(String.valueOf(guid), SupportTrimRules.hidesSearchResult(guid));
         }
     }

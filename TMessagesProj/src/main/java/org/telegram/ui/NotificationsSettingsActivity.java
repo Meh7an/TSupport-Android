@@ -198,17 +198,18 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         badgeNumberMessagesRow = rowCount++;
         badgeNumberSection2Row = rowCount++;
 
-        inappSectionRow = rowCount++;
-        inappSoundRow = rowCount++;
-        inappVibrateRow = rowCount++;
-        inappPreviewRow = rowCount++;
-        inchatSoundRow = rowCount++;
-        if (Build.VERSION.SDK_INT >= 21) {
+        final boolean inApp = !SupportController.getInstance(currentAccount).isActive();
+        inappSectionRow = inApp ? rowCount++ : -1;
+        inappSoundRow = inApp ? rowCount++ : -1;
+        inappVibrateRow = inApp ? rowCount++ : -1;
+        inappPreviewRow = inApp ? rowCount++ : -1;
+        inchatSoundRow = inApp ? rowCount++ : -1;
+        if (inApp && Build.VERSION.SDK_INT >= 21) {
             inappPriorityRow = rowCount++;
         } else {
             inappPriorityRow = -1;
         }
-        callsSection2Row = rowCount++;
+        callsSection2Row = inApp ? rowCount++ : -1;
 
         eventsSectionRow = rowCount++;
         contactJoinedRow = SupportController.getInstance(currentAccount).isActive() ? -1 : rowCount++;

@@ -3400,7 +3400,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private void playInChatSound() {
-        if (!inChatSoundEnabled || MediaController.getInstance().isRecordingAudio()) {
+        if (!getSupportController().allowsInAppAlert(inChatSoundEnabled) || MediaController.getInstance().isRecordingAudio()) {
             return;
         }
         try {
@@ -4578,13 +4578,13 @@ public class NotificationsController extends BaseController implements Notificat
                 isDefault = false;
             }
             if (isInApp) {
-                if (!preferences.getBoolean("EnableInAppSounds", true)) {
+                if (!getSupportController().allowsInAppAlert(preferences.getBoolean("EnableInAppSounds", true))) {
                     soundPath = null;
                 }
-                if (!preferences.getBoolean("EnableInAppVibrate", true)) {
+                if (!getSupportController().allowsInAppAlert(preferences.getBoolean("EnableInAppVibrate", true))) {
                     vibrate = 2;
                 }
-                if (preferences.getBoolean("EnableInAppPopup", true)) {
+                if (getSupportController().allowsInAppAlert(preferences.getBoolean("EnableInAppPopup", true))) {
                     importance = 2;
                 } else {
                     importance = 0;
@@ -4748,7 +4748,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
 
             if (silent != 1 && !notifyDisabled) {
-                if (!isInApp || preferences.getBoolean("EnableInAppPreview", true) && lastMessage != null) {
+                if (!isInApp || getSupportController().allowsInAppAlert(preferences.getBoolean("EnableInAppPreview", true)) && lastMessage != null) {
                     if (lastMessage.length() > 100) {
                         lastMessage = lastMessage.substring(0, 100).replace('\n', ' ').trim() + "...";
                     }
@@ -6000,7 +6000,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     public void playOutChatSound() {
-        if (!inChatSoundEnabled || MediaController.getInstance().isRecordingAudio()) {
+        if (!getSupportController().allowsInAppAlert(inChatSoundEnabled) || MediaController.getInstance().isRecordingAudio()) {
             return;
         }
         try {

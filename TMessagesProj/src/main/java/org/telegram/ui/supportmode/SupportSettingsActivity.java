@@ -47,6 +47,8 @@ public class SupportSettingsActivity extends UniversalFragment
     public static final int ID_HIDE_OUTGOING_ONLY = 13;
     public static final int ID_TRAILING_TAGS = 14;
     public static final int ID_COLLAPSE_TAGS = 15;
+    public static final int ID_AUTO_DOWNLOAD = 16;
+    public static final int ID_IN_APP_NOTIFICATIONS = 17;
     private static final int ID_PERIOD_FIRST = 100;
     private static final int ID_SWITCH_FIRST = 200;
     private static final int ID_TEMPLATE_FILE_FIRST = 1000;
@@ -157,6 +159,10 @@ public class SupportSettingsActivity extends UniversalFragment
         items.add(UItem.asCheck(ID_HIDE_OUTGOING_ONLY, getString(R.string.SupportHideOutgoingOnlyTitle)).setChecked(settings.isHideChatsWithoutIncomingMessages()));
         items.add(UItem.asShadow(getString(R.string.SupportHideOutgoingOnlyInfo)));
 
+        items.add(UItem.asCheck(ID_AUTO_DOWNLOAD, getString(R.string.SupportQuietAutoDownload)).setChecked(settings.isAutomaticMediaDownload()));
+        items.add(UItem.asCheck(ID_IN_APP_NOTIFICATIONS, getString(R.string.SupportQuietInAppNotifications)).setChecked(settings.isInAppNotifications()));
+        items.add(UItem.asShadow(getString(R.string.SupportQuietInfo)));
+
         final boolean trailingTags = settings.isTrailingTags();
         items.add(UItem.asCheck(ID_TRAILING_TAGS, getString(R.string.SupportTagsShow)).setChecked(trailingTags));
         if (trailingTags) {
@@ -266,6 +272,12 @@ public class SupportSettingsActivity extends UniversalFragment
             listView.adapter.update(true);
         } else if (item.id == ID_HIDE_OUTGOING_ONLY) {
             getSupport().setHideChatsWithoutIncomingMessages(!settings.isHideChatsWithoutIncomingMessages());
+            listView.adapter.update(true);
+        } else if (item.id == ID_AUTO_DOWNLOAD) {
+            getSupport().setAutomaticMediaDownload(!settings.isAutomaticMediaDownload());
+            listView.adapter.update(true);
+        } else if (item.id == ID_IN_APP_NOTIFICATIONS) {
+            settings.setInAppNotifications(!settings.isInAppNotifications());
             listView.adapter.update(true);
         } else if (item.id == ID_TRAILING_TAGS) {
             settings.setTrailingTags(!settings.isTrailingTags());
