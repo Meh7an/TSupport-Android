@@ -11914,7 +11914,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     reportDividerRow = rowCount++;
                 }
 
-                if (hasMedia || (user != null && user.bot && user.bot_can_edit && user.bot_has_main_app) || userInfo != null && userInfo.common_chats_count != 0 || myProfile) {
+                if (myProfile && SupportController.getInstance(currentAccount).blocksStories()) {
+                    sharedMediaRow = -1;
+                } else if (hasMedia || (user != null && user.bot && user.bot_can_edit && user.bot_has_main_app) || userInfo != null && userInfo.common_chats_count != 0 || myProfile) {
                     sharedMediaRow = rowCount++;
                 } else if (lastSectionRow == -1 && needSendMessage) {
                     sendMessageRow = rowCount++;
@@ -13205,7 +13207,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (getMessagesController().getStoriesController().canPostStories(chat)) {
                     otherItem.addSubItem(channel_stories, R.drawable.msg_archive, LocaleController.getString(R.string.OpenChannelArchiveStories));
-                    addStoryAction = true;
+                    addStoryAction = !support;
                 } else if (getMessagesController().getStoriesController().canEditStories(chat)) {
                     otherItem.addSubItem(channel_stories, R.drawable.msg_archive, LocaleController.getString(R.string.OpenChannelArchiveStories));
                 }

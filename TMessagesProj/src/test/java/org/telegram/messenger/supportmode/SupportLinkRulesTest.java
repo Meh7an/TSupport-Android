@@ -40,6 +40,14 @@ public class SupportLinkRulesTest {
     }
 
     @Test
+    public void storyPostingLinksAreRefused() {
+        assertTrue(SupportLinkRules.refusesTgLink("post", null));
+        assertTrue(SupportLinkRules.refusesTgLink("post", "video"));
+        assertTrue(SupportLinkRules.refusesTgLink("Post", "LIVE"));
+        assertFalse(SupportLinkRules.refusesTgLink("posts", null));
+    }
+
+    @Test
     public void otherLinksStay() {
         assertFalse(SupportLinkRules.refusesTgLink("settings", null));
         assertFalse(SupportLinkRules.refusesTgLink("resolve", null));

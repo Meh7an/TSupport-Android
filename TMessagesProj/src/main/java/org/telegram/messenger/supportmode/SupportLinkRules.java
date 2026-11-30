@@ -12,6 +12,6 @@ public final class SupportLinkRules {
         if ("contacts".equalsIgnoreCase(first)) {
             return !"new".equalsIgnoreCase(second);
         }
-        return "calls".equalsIgnoreCase(first);
+        return "calls".equalsIgnoreCase(first) || "post".equalsIgnoreCase(first);
     }
 }

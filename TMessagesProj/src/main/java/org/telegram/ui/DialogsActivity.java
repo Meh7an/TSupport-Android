@@ -5144,9 +5144,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         }
                         return;
                     }
-                    filterOptions.add(R.drawable.msg_stories_add, LocaleController.getString(R.string.AddStory), Theme.key_actionBarDefaultSubmenuItemIcon, Theme.key_actionBarDefaultSubmenuItem, () -> {
-                        dialogStoriesCell.openStoryRecorder();
-                    });
+                    if (!getAccountInstance().getSupportController().blocksStories()) {
+                        filterOptions.add(R.drawable.msg_stories_add, LocaleController.getString(R.string.AddStory), Theme.key_actionBarDefaultSubmenuItemIcon, Theme.key_actionBarDefaultSubmenuItem, () -> {
+                            dialogStoriesCell.openStoryRecorder();
+                        });
+                    }
                     filterOptions.add(R.drawable.msg_stories_archive, LocaleController.getString(R.string.ArchivedStories), Theme.key_actionBarDefaultSubmenuItemIcon, Theme.key_actionBarDefaultSubmenuItem, () -> {
                         Bundle args = new Bundle();
                         args.putLong("dialog_id", UserConfig.getInstance(currentAccount).getClientUserId());
@@ -12743,6 +12745,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         boolean newVisibility;
         if (communityId != 0) {
             newVisibility = false;
+        } else if (getAccountInstance().getSupportController().blocksStories()) {
+            newVisibility = onlySelfStories = false;
         } else if (isArchive()) {
             newVisibility = !getStoriesController().getHiddenList().isEmpty();
         } else {

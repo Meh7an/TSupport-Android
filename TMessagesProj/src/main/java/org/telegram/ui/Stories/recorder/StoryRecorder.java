@@ -112,6 +112,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.camera.CameraController;
 import org.telegram.messenger.camera.CameraView;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.messenger.utils.WindowVisibilityManager;
 import org.telegram.tgnet.ConnectionsManager;
@@ -493,7 +494,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void openBotEntry(long botId, String lang_code, StoryEntry entry, SourceView sourceView) {
-        if (isShown || entry == null) {
+        if (isShown || entry == null || SupportController.getInstance(currentAccount).blocksStories()) {
             return;
         }
         if (MessagesController.getInstance(currentAccount).isFrozen()) {
@@ -561,7 +562,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void open(SourceView sourceView, boolean animated) {
-        if (isShown) {
+        if (isShown || SupportController.getInstance(currentAccount).blocksStories()) {
             return;
         }
         if (MessagesController.getInstance(currentAccount).isFrozen()) {
@@ -626,7 +627,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void openEdit(SourceView sourceView, StoryEntry entry, long time, boolean animated) {
-        if (isShown) {
+        if (isShown || SupportController.getInstance(currentAccount).blocksStories()) {
             return;
         }
         if (MessagesController.getInstance(currentAccount).isFrozen()) {
@@ -691,7 +692,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void openForward(SourceView sourceView, StoryEntry entry, long time, boolean animated) {
-        if (isShown) {
+        if (isShown || SupportController.getInstance(currentAccount).blocksStories()) {
             return;
         }
         if (MessagesController.getInstance(currentAccount).isFrozen()) {
@@ -757,7 +758,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
 
     private static boolean firstOpen = true;
     public void openRepost(SourceView sourceView, StoryEntry entry) {
-        if (isShown) {
+        if (isShown || SupportController.getInstance(currentAccount).blocksStories()) {
             return;
         }
         if (MessagesController.getInstance(currentAccount).isFrozen()) {

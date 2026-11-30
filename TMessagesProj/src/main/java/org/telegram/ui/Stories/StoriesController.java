@@ -43,6 +43,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.support.LongSparseIntArray;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.RequestDelegate;
@@ -187,6 +188,9 @@ public class StoriesController {
     }
 
     public void loadAllStories() {
+        if (SupportController.getInstance(currentAccount).blocksStories()) {
+            return;
+        }
         if (!firstLoad) {
             loadStories();
             loadStoriesRead();
@@ -285,6 +289,9 @@ public class StoriesController {
     }
 
     public void loadStories() {
+        if (SupportController.getInstance(currentAccount).blocksStories()) {
+            return;
+        }
         if (firstLoad) {
             loadingFromDatabase = true;
             storiesStorage.getAllStories(allStories -> {
@@ -374,7 +381,7 @@ public class StoriesController {
     }
 
     private void loadFromServer(boolean hidden) {
-        if ((hidden && loadingFromServerHidden) || (!hidden && loadingFromServer) || loadingFromDatabase) {
+        if ((hidden && loadingFromServerHidden) || (!hidden && loadingFromServer) || loadingFromDatabase || SupportController.getInstance(currentAccount).blocksStories()) {
             return;
         }
         if (hidden) {
@@ -621,7 +628,7 @@ public class StoriesController {
     }
 
     private void preloadStory(long dialogId, TL_stories.StoryItem storyItem) {
-        if (storyItem.attachPath != null) {
+        if (storyItem.attachPath != null || SupportController.getInstance(currentAccount).blocksStories()) {
             return;
         }
         boolean canPreloadStories = DownloadController.getInstance(currentAccount).canPreloadStories();
@@ -652,6 +659,9 @@ public class StoriesController {
     }
 
     public void uploadStory(StoryEntry entry, boolean count) {
+        if (SupportController.getInstance(currentAccount).blocksStories()) {
+            return;
+        }
         UploadingStory uploadingStory = new UploadingStory(entry);
         if (count) {
             long dialogId = uploadingStory.dialogId;
@@ -843,7 +853,7 @@ public class StoriesController {
 
     public void processUpdate(TL_stories.TL_updateStory updateStory) {
         //stage queue
-        if (updateStory.story == null) {
+        if (updateStory.story == null || SupportController.getInstance(currentAccount).blocksStories()) {
             return;
         }
         long dialogId = DialogObject.getPeerDialogId(updateStory.peer);
