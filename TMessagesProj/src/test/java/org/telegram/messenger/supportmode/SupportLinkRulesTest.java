@@ -1,0 +1,41 @@
+package org.telegram.messenger.supportmode;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+public class SupportLinkRulesTest {
+
+    @Test
+    public void newGroupChannelAndComposeLinksAreRefused() {
+        assertTrue(SupportLinkRules.refusesTgLink("new", "group"));
+        assertTrue(SupportLinkRules.refusesTgLink("new", "channel"));
+        assertTrue(SupportLinkRules.refusesTgLink("new", null));
+        assertTrue(SupportLinkRules.refusesTgLink("NEW", "Group"));
+    }
+
+    @Test
+    public void newContactLinkStays() {
+        assertFalse(SupportLinkRules.refusesTgLink("new", "contact"));
+        assertFalse(SupportLinkRules.refusesTgLink("New", "CONTACT"));
+    }
+
+    @Test
+    public void contactsLinksAreRefusedExceptNewContact() {
+        assertTrue(SupportLinkRules.refusesTgLink("contacts", null));
+        assertTrue(SupportLinkRules.refusesTgLink("contacts", "search"));
+        assertTrue(SupportLinkRules.refusesTgLink("contacts", "sort"));
+        assertTrue(SupportLinkRules.refusesTgLink("contacts", "invite"));
+        assertFalse(SupportLinkRules.refusesTgLink("contacts", "new"));
+        assertFalse(SupportLinkRules.refusesTgLink("Contacts", "NEW"));
+    }
+
+    @Test
+    public void otherLinksStay() {
+        assertFalse(SupportLinkRules.refusesTgLink("settings", null));
+        assertFalse(SupportLinkRules.refusesTgLink("resolve", null));
+        assertFalse(SupportLinkRules.refusesTgLink("addcontact", null));
+        assertFalse(SupportLinkRules.refusesTgLink(null, null));
+    }
+}

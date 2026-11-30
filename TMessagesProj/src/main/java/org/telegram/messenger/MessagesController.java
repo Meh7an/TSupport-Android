@@ -65,6 +65,7 @@ import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.supportmode.SupportDraftRules;
 import org.telegram.messenger.supportmode.SupportMainTabs;
 import org.telegram.messenger.supportmode.SupportOutgoingOnlyFilter;
+import org.telegram.messenger.supportmode.SupportSuggestions;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
 import org.telegram.messenger.voip.GroupCallMessagesController;
 import org.telegram.messenger.voip.VoIPDebugToSend;
@@ -9340,6 +9341,7 @@ public class MessagesController extends BaseController implements NotificationCe
             dismissedSuggestions = new HashSet<>(dismissed);
         }
         customPendingSuggestion = custom;
+        SupportSuggestions.trim(currentAccount);
         getNotificationCenter().postNotificationName(NotificationCenter.newSuggestionsAvailable);
 
         SharedPreferences.Editor editor = mainPreferences.edit();

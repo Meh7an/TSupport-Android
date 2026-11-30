@@ -60,6 +60,7 @@ import org.telegram.ui.Wallet.WalletSendEnterAmount;
 import org.telegram.ui.Wallet.WalletSendSelectSender;
 import org.telegram.ui.bots.BotInvite;
 import org.telegram.ui.bots.ChannelAffiliateProgramsFragment;
+import org.telegram.ui.supportmode.SupportLinks;
 import org.telegram.ui.web.WebBrowserSettings;
 import org.telegram.ui.QrShare.QrShareActivity;
 
@@ -231,6 +232,9 @@ public class LinkManager {
                 // TODO
             }
         }
+
+        if (SupportLinks.refusesTgLink(currentAccount, first, second))
+            return true;
 
         if ("new".equalsIgnoreCase(first)) {
             if ("group".equalsIgnoreCase(second)) {
@@ -1238,6 +1242,7 @@ public class LinkManager {
         }
 
         if ("ton".equalsIgnoreCase(first)) {
+            if (SupportLinks.refusesWalletLink(currentAccount)) return true;
             presentFragment(new TONIntroActivity());
             return true;
         }
@@ -1486,6 +1491,7 @@ public class LinkManager {
     }
 
     private boolean handleSendGrams(Uri uri) {
+        if (SupportLinks.refusesWalletLink(currentAccount)) return true;
         if (!getMessagesController().config.walletAvailable.get()) return false;
         final Uri tonConnectUri = parseTonConnectStartApp(uri.getQueryParameter("startapp"));
         if (tonConnectUri != null) {
@@ -1564,6 +1570,7 @@ public class LinkManager {
     }
 
     private boolean handleTon(Uri uri) {
+        if (SupportLinks.refusesWalletLink(currentAccount)) return true;
         if (!getMessagesController().config.walletAvailable.get()) return false;
         uri = normalizeTgUri(uri);
 
@@ -1697,6 +1704,7 @@ public class LinkManager {
     }
 
     private boolean handleTc(Uri uri) {
+        if (SupportLinks.refusesWalletLink(currentAccount)) return true;
         uri = normalizeTgUri(uri);
 
         final List<String> _segments = uri.getPathSegments();

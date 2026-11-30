@@ -335,6 +335,7 @@ public class SupportController extends BaseController {
             chats.start();
         }
         startCleanup();
+        SupportSuggestions.trimStored(currentAccount);
         getClaims();
         final SupportTemplateFiles templates = getTemplateFiles();
         if (templates != null) {

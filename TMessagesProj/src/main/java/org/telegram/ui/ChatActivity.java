@@ -34409,7 +34409,7 @@ public class ChatActivity extends BaseFragment implements
                     emptyMessage = LocaleController.getString(R.string.NoScheduledMessages);
                 } else if (currentUser != null && currentUser.id != 777000 && currentUser.id != 429000 && currentUser.id != 4244000 && MessagesController.isSupportUser(currentUser)) {
                     emptyMessage = LocaleController.getString(R.string.GotAQuestion);
-                } else if (chatMode != MODE_SUGGESTIONS && (currentUser == null || currentUser.self || currentUser.deleted || userBlocked)) {
+                } else if (chatMode != MODE_SUGGESTIONS && (currentUser == null || currentUser.self || currentUser.deleted || userBlocked || getAccountInstance().getSupportController().isActive())) {
                     emptyMessage = LocaleController.getString(R.string.NoMessages);
                 }
                 if (emptyMessage == null) {
@@ -44373,7 +44373,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public void setPreloadedSticker(TLRPC.Document preloadedSticker, boolean historyEmpty) {
-        preloadedGreetingsSticker = preloadedSticker;
+        preloadedGreetingsSticker = getAccountInstance().getSupportController().isActive() ? null : preloadedSticker;
         forceHistoryEmpty = historyEmpty;
     }
 
@@ -46373,7 +46373,7 @@ public class ChatActivity extends BaseFragment implements
             final ItemOptions options = ItemOptions.makeOptions(ChatActivity.this, cell, true);
             final ScrimOptions dialog = new ScrimOptions(getContext(), themeDelegate);
             options.setOnDismiss(dialog::dismissFast);
-            if (valid && getMessagesController().config.walletAvailable.get()) {
+            if (valid && getMessagesController().config.walletAvailable.get() && !getAccountInstance().getSupportController().isActive()) {
                 options.add(R.drawable.ic_gram, getString(R.string.WalletSendMoney), () -> {
                     presentFragment(new WalletSendEnterAmount(address));
                 });
@@ -48020,7 +48020,7 @@ public class ChatActivity extends BaseFragment implements
             }
         }
 
-        if (getMessagesController().config.walletAvailable.get() &&
+        if (getMessagesController().config.walletAvailable.get() && !getAccountInstance().getSupportController().isActive() &&
                 selectedObject.messageOwner.action instanceof TLRPC.TL_messageActionGramTransfer
                 && selectedObject.getDialogId() > 0
                 && getMessagesController().getUser(selectedObject.getDialogId()) != null) {
