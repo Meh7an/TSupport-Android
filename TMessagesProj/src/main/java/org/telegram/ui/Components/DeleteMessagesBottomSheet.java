@@ -42,6 +42,7 @@ import org.telegram.ui.Cells.TextCheckCell2;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
+import org.telegram.ui.supportmode.SupportCommonGroupsSection;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -82,6 +83,7 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
     private boolean banFromCommunity;
     private long banFromCommunityDialogId;
     private TL_communities.ParticipantJoinedChats banFromCommunityChats;
+    private SupportCommonGroupsSection supportCommonGroups;
 
     private int[] participantMessageCounts;
     private boolean participantMessageCountsLoading = false;
@@ -484,6 +486,7 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
         } else {
             banOrRestrict = new Action(ACTION_BAN, new ArrayList<>(0));
         }
+        supportCommonGroups = SupportCommonGroupsSection.create(currentAccount, inChat, monoforum, actionParticipants, banOrRestrict.isPresent(), () -> adapter.update(true));
 
 //        if (banOrRestrict != null && !restrict && prefs.getBoolean("delete_ban", false)) {
 //            banOrRestrict.setAllChecks(true, false);
@@ -906,6 +909,9 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
                 });
             }), true)));
         }
+        if (supportCommonGroups != null) {
+            supportCommonGroups.fill(items, banOrRestrict.selectedCount > 0);
+        }
     }
 
     private int getRestrictToggleTextKey() {
@@ -949,7 +955,9 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
 
     private float shiftDp = 10.0f;
     private void onClick(UItem item, View view, int position, float x, float y) {
-        if (item.id == OPTION_BAN_FROM_COMMUNITY) {
+        if (supportCommonGroups != null && supportCommonGroups.onClick(item)) {
+            adapter.update(true);
+        } else if (item.id == OPTION_BAN_FROM_COMMUNITY) {
             banFromCommunity = !banFromCommunity;
             ((TextCheckCell2) view).setChecked(banFromCommunity);
         } else if (item.viewType == VIEW_TYPE_USER_CHECKBOX) {
@@ -1153,6 +1161,9 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
                 }
             }
         });
+        if (supportCommonGroups != null) {
+            supportCommonGroups.apply(banOrRestrict.selectedCount > 0, restrict ? bannedRights : null);
+        }
 
         report.forEachSelected((participant, i) -> {
             final ArrayList<Integer> ids = messages.stream()
@@ -1280,6 +1291,7 @@ public class DeleteMessagesBottomSheet extends BottomSheetWithRecyclerListView {
                 subtitle += formatPluralString("UsersBanned", banOrRestrict.selectedCount);
             }
         }
+        subtitle = SupportCommonGroupsSection.withToastLine(supportCommonGroups, subtitle, banOrRestrict.selectedCount > 0);
 
         final boolean isReactions = isReactionOnlyMode && !restrictUserDeleteAllMessages;
         int icon = banOrRestrict.selectedCount > 0 ? R.raw.ic_admin : R.raw.contact_check;
