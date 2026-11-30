@@ -35,6 +35,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -911,6 +912,9 @@ public class ProfileGalleryView extends CircularViewPager implements Notificatio
     @SuppressWarnings("unchecked")
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (SupportController.getInstance(currentAccount).hidesProfilePhotos()) {
+            return;
+        }
         if (id == NotificationCenter.dialogPhotosUpdate) {
             MessagesController.DialogPhotos dialogPhotos = (MessagesController.DialogPhotos) args[0];
             if (this.dialogPhotos == dialogPhotos) {

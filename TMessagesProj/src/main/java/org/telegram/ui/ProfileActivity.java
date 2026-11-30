@@ -2545,7 +2545,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         initialStoryAlbum = arguments.getInt("open_story_album_id", -1);
         hasMainTabs = arguments.getBoolean("hasMainTabs", false);
         if (!expandPhoto) {
-            expandPhoto = arguments.getBoolean("expandPhoto", false);
+            expandPhoto = arguments.getBoolean("expandPhoto", false) && !SupportController.getInstance(currentAccount).hidesProfilePhotos();
             if (expandPhoto) {
                 currentExpandAnimatorValue = 1f;
                 needSendMessage = true;
@@ -7565,7 +7565,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         openAvatar(false);
     }
     private void openAvatar(boolean ignoreDragging) {
-        if (listView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING && !ignoreDragging) {
+        if (listView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING && !ignoreDragging || SupportController.getInstance(currentAccount).hidesProfilePhotos()) {
             return;
         }
         int carouselPosition = avatarsViewPager != null ? avatarsViewPager.getRealPosition() : 0;

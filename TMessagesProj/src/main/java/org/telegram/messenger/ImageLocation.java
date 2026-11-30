@@ -1,5 +1,6 @@
 package org.telegram.messenger;
 
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
@@ -165,7 +166,7 @@ public class ImageLocation {
     }
 
     public static ImageLocation getForUser(int currentAccount, TLRPC.User user, int type) {
-        if (user == null || user.photo == null) {
+        if (user == null || user.photo == null || SupportController.getInstance(currentAccount).hidesProfilePhotos()) {
             return null;
         }
         if (type == TYPE_VIDEO_BIG || type == TYPE_VIDEO_SMALL) {
@@ -247,7 +248,7 @@ public class ImageLocation {
         return getForChat(UserConfig.selectedAccount, chat, type);
     }
     public static ImageLocation getForChat(int currentAccount, TLRPC.Chat chat, int type) {
-        if (chat == null || chat.photo == null) {
+        if (chat == null || chat.photo == null || SupportController.getInstance(currentAccount).hidesProfilePhotos()) {
             return null;
         }
         if (type == TYPE_STRIPPED) {

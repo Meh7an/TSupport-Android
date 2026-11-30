@@ -62,6 +62,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
@@ -731,7 +732,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             showAvatarProgress(false, false);
 
             avatarContainer.setOnClickListener(v -> {
-                if (imageUpdater.isUploadingImage()) {
+                if (imageUpdater.isUploadingImage() || SupportController.getInstance(currentAccount).hidesProfilePhotos()) {
                     return;
                 }
                 TLRPC.User user = userId == 0 ? null : getMessagesController().getUser(userId);

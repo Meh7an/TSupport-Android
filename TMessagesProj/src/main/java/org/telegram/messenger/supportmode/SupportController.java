@@ -7,6 +7,7 @@ import org.telegram.messenger.BaseController;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
@@ -138,6 +139,11 @@ public class SupportController extends BaseController {
     public boolean allowsInAppAlert(boolean stored) {
         final SupportSettings local = getSettings();
         return SupportQuietRules.allows(stored, local != null, local != null && local.isInAppNotifications());
+    }
+
+    public boolean hidesProfilePhotos() {
+        final SupportSettings local = getSettings();
+        return SupportQuietRules.hidesProfilePhotos(local != null, local != null && local.isHideProfilePhotos());
     }
 
     public void holdTags(long dialogId, boolean hold) {
@@ -331,6 +337,15 @@ public class SupportController extends BaseController {
         }
         local.setAutomaticMediaDownload(value);
         getDownloadController().checkAutodownloadSettings();
+    }
+
+    public void setHideProfilePhotos(boolean value) {
+        final SupportSettings local = getSettings();
+        if (local == null) {
+            return;
+        }
+        local.setHideProfilePhotos(value);
+        getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_AVATAR | MessagesController.UPDATE_MASK_CHAT_AVATAR);
     }
 
     public void setFixChatsOrder(boolean value) {

@@ -12182,8 +12182,9 @@
     <string name="SupportHideOutgoingOnlyTitle">Hide outgoing-only chats</string>
     <string name="SupportHideOutgoingOnlyInfo">The chat list leaves out one-to-one chats where the user has never written to you, such as those that only have messages from support. A pinned chat stays, and every chat can still be found in search.</string>
     <string name="SupportQuietAutoDownload">Auto-download media</string>
+    <string name="SupportQuietHideProfilePhotos">Hide profile photos</string>
     <string name="SupportQuietInAppNotifications">In-app notifications</string>
-    <string name="SupportQuietInfo">These apply to this account only. With auto-download off, media loads when you tap it. With notifications off, new messages play no sound and show no banner while the app is open.</string>
+    <string name="SupportQuietInfo">These apply to this account only. With auto-download off, media loads when you tap it. With profile photos hidden, everyone shows their initials and no photos are downloaded. With notifications off, new messages play no sound and show no banner while the app is open.</string>
     <string name="SupportTagsShow">Show support tags under messages</string>
     <string name="SupportTagsCollapse">Collapse support tags</string>
     <string name="SupportTagsInfo">Hashtags at the end of an incoming message show as support tags under it. With collapsing on, middle messages keep them in one row you can expand, while the first message, the first new message and the last message show them all.</string>

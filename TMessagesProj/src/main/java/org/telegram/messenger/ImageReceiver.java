@@ -35,6 +35,7 @@ import androidx.annotation.Keep;
 
 
 
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
@@ -429,6 +430,10 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
             parentObject = object;
         }
         setUseRoundForThumbDrawable(true);
+        if (SupportController.getInstance(currentAccount).hidesProfilePhotos()) {
+            setImage(null, null, avatarDrawable, null, parentObject, 0);
+            return;
+        }
         BitmapDrawable strippedBitmap = null;
         boolean hasStripped = false;
         ImageLocation videoLocation = null;

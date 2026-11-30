@@ -51,6 +51,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.MessageSeenCheckDrawable;
 import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.ui.Components.StatusBadgeComponent;
 import org.telegram.ui.Stories.StoriesUtilities;
 
@@ -212,12 +213,13 @@ public class ReactedUserHolderView extends FrameLayout implements Theme.Colorabl
         }
 
         Drawable thumb = avatarDrawable;
+        final boolean photosHidden = SupportController.getInstance(currentAccount).hidesProfilePhotos();
         if (user != null) {
-            if (user.photo != null && user.photo.strippedBitmap != null) {
+            if (user.photo != null && user.photo.strippedBitmap != null && !photosHidden) {
                 thumb = user.photo.strippedBitmap;
             }
         } else {
-            if (chat.photo != null && chat.photo.strippedBitmap != null) {
+            if (chat.photo != null && chat.photo.strippedBitmap != null && !photosHidden) {
                 thumb = chat.photo.strippedBitmap;
             }
         }

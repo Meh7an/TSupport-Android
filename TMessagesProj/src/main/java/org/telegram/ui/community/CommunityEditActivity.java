@@ -42,6 +42,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.utils.DrawableUtils;
 import org.telegram.messenger.utils.GradientProtectionDrawable;
 import org.telegram.messenger.utils.TextWatcherImpl;
@@ -334,7 +335,7 @@ public class CommunityEditActivity extends BaseFragment implements ImageUpdater.
     private void onClick(UItem item, View view, int position, float x, float y) {
         final int id = item.id;
         if (id == ROW_ID_HEADER) {
-            if (imageUpdater.isUploadingImage()) {
+            if (imageUpdater.isUploadingImage() || SupportController.getInstance(currentAccount).hidesProfilePhotos()) {
                 return;
             }
 

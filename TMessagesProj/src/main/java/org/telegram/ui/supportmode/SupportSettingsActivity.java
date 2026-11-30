@@ -49,6 +49,7 @@ public class SupportSettingsActivity extends UniversalFragment
     public static final int ID_COLLAPSE_TAGS = 15;
     public static final int ID_AUTO_DOWNLOAD = 16;
     public static final int ID_IN_APP_NOTIFICATIONS = 17;
+    private static final int ID_HIDE_PROFILE_PHOTOS = 18;
     private static final int ID_PERIOD_FIRST = 100;
     private static final int ID_SWITCH_FIRST = 200;
     private static final int ID_TEMPLATE_FILE_FIRST = 1000;
@@ -160,6 +161,7 @@ public class SupportSettingsActivity extends UniversalFragment
         items.add(UItem.asShadow(getString(R.string.SupportHideOutgoingOnlyInfo)));
 
         items.add(UItem.asCheck(ID_AUTO_DOWNLOAD, getString(R.string.SupportQuietAutoDownload)).setChecked(settings.isAutomaticMediaDownload()));
+        items.add(UItem.asCheck(ID_HIDE_PROFILE_PHOTOS, getString(R.string.SupportQuietHideProfilePhotos)).setChecked(settings.isHideProfilePhotos()));
         items.add(UItem.asCheck(ID_IN_APP_NOTIFICATIONS, getString(R.string.SupportQuietInAppNotifications)).setChecked(settings.isInAppNotifications()));
         items.add(UItem.asShadow(getString(R.string.SupportQuietInfo)));
 
@@ -275,6 +277,9 @@ public class SupportSettingsActivity extends UniversalFragment
             listView.adapter.update(true);
         } else if (item.id == ID_AUTO_DOWNLOAD) {
             getSupport().setAutomaticMediaDownload(!settings.isAutomaticMediaDownload());
+            listView.adapter.update(true);
+        } else if (item.id == ID_HIDE_PROFILE_PHOTOS) {
+            getSupport().setHideProfilePhotos(!settings.isHideProfilePhotos());
             listView.adapter.update(true);
         } else if (item.id == ID_IN_APP_NOTIFICATIONS) {
             settings.setInAppNotifications(!settings.isInAppNotifications());

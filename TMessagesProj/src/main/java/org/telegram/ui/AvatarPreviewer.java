@@ -44,6 +44,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -82,7 +83,8 @@ public class AvatarPreviewer {
     }
 
     public static boolean canPreview(Data data) {
-        return data != null && (data.imageLocation != null || data.thumbImageLocation != null);
+        return data != null && (data.imageLocation != null || data.thumbImageLocation != null)
+            && !SupportController.getInstance(UserConfig.selectedAccount).hidesProfilePhotos();
     }
 
     private ViewGroup view;

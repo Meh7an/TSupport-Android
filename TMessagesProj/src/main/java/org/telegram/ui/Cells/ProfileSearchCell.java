@@ -47,6 +47,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.utils.DrawableUtils;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -865,7 +866,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
                 Drawable thumb = avatarDrawable;
                 if (user.photo != null) {
                     photo = user.photo.photo_small;
-                    if (user.photo.strippedBitmap != null) {
+                    if (user.photo.strippedBitmap != null && !SupportController.getInstance(currentAccount).hidesProfilePhotos()) {
                         thumb = user.photo.strippedBitmap;
                     }
                 }
@@ -875,7 +876,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             Drawable thumb = avatarDrawable;
             if (chat.photo != null) {
                 photo = chat.photo.photo_small;
-                if (chat.photo.strippedBitmap != null) {
+                if (chat.photo.strippedBitmap != null && !SupportController.getInstance(currentAccount).hidesProfilePhotos()) {
                     thumb = chat.photo.strippedBitmap;
                 }
             }

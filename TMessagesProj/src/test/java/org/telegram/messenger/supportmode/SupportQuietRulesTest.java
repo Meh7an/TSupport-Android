@@ -27,6 +27,26 @@ public class SupportQuietRulesTest {
     }
 
     @Test
+    public void profilePhotosHideOnlyOnSupportWithTheSwitchOn() {
+        assertTrue(SupportQuietRules.hidesProfilePhotos(true, true));
+        assertFalse(SupportQuietRules.hidesProfilePhotos(true, false));
+        assertFalse(SupportQuietRules.hidesProfilePhotos(false, true));
+        assertFalse(SupportQuietRules.hidesProfilePhotos(false, false));
+    }
+
+    @Test
+    public void profilePhotosShownByDefault() {
+        assertFalse(SupportQuietRules.hidesProfilePhotos(true, SupportSettings.DEFAULT_HIDE_PROFILE_PHOTOS));
+    }
+
+    @Test
+    public void abuseBotAvatarIgnoresHiddenPhotos() {
+        assertTrue(SupportQuietRules.hidesProfilePhotos(true, true));
+        assertTrue(SupportAbuseBotRules.isAbuseBot(true, false, "AbuseBot"));
+        assertFalse(SupportAbuseBotRules.isAbuseBot(true, true, "AbuseBot"));
+    }
+
+    @Test
     public void quietByDefaultOnSupport() {
         assertFalse(SupportQuietRules.allows(true, true, SupportSettings.DEFAULT_AUTOMATIC_MEDIA_DOWNLOAD));
         assertFalse(SupportQuietRules.allows(true, true, SupportSettings.DEFAULT_IN_APP_NOTIFICATIONS));

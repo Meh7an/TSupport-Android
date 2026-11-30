@@ -23,6 +23,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -127,7 +128,7 @@ public class BackButtonMenu {
             } else if (chat != null) {
                 hadDialogs = true;
                 avatarDrawable.setInfo(thisFragment.getCurrentAccount(), chat);
-                if (chat.photo != null && chat.photo.strippedBitmap != null) {
+                if (chat.photo != null && chat.photo.strippedBitmap != null && !SupportController.getInstance(thisFragment.getCurrentAccount()).hidesProfilePhotos()) {
                     thumb = chat.photo.strippedBitmap;
                 }
                 imageView.setImage(ImageLocation.getForChat(thisFragment.getCurrentAccount(), chat, ImageLocation.TYPE_SMALL), "50_50", thumb, chat);
@@ -135,7 +136,7 @@ public class BackButtonMenu {
             } else if (user != null) {
                 hadDialogs = true;
                 String name;
-                if (user.photo != null && user.photo.strippedBitmap != null) {
+                if (user.photo != null && user.photo.strippedBitmap != null && !SupportController.getInstance(thisFragment.getCurrentAccount()).hidesProfilePhotos()) {
                     thumb = user.photo.strippedBitmap;
                 }
                 if (pDialog.activity == ChatActivity.class && UserObject.isUserSelf(user)) {
