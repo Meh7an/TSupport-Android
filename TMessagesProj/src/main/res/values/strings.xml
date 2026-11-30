@@ -12342,4 +12342,5 @@
     <string name="SupportAlsoBanHeader">Also ban from</string>
     <string name="SupportAlsoBanned_one">Also banned from %1$d other group.</string>
     <string name="SupportAlsoBanned_other">Also banned from %1$d other groups.</string>
+    <string name="SupportLoginCountryName">Support</string>
 </resources>

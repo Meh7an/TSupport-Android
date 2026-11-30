@@ -5017,6 +5017,7 @@ public class MediaDataController extends BaseController {
             }
         }
         boolean recreateShortcuts = Build.VERSION.SDK_INT >= 30;
+        final boolean composeShortcut = !getSupportController().isActive();
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 if (SharedConfig.directShareHash == null) {
@@ -5033,7 +5034,9 @@ public class MediaDataController extends BaseController {
                 } else {
                     List<ShortcutInfoCompat> currentShortcuts = ShortcutManagerCompat.getDynamicShortcuts(ApplicationLoader.applicationContext);
                     if (currentShortcuts != null && !currentShortcuts.isEmpty()) {
-                        newShortcutsIds.add("compose");
+                        if (composeShortcut) {
+                            newShortcutsIds.add("compose");
+                        }
                         for (int a = 0; a < hintsFinal.size(); a++) {
                             TLRPC.TL_topPeer hint = hintsFinal.get(a);
                             newShortcutsIds.add("did3_" + MessageObject.getPeerId(hint.peer));
@@ -5055,26 +5058,28 @@ public class MediaDataController extends BaseController {
                     }
                 }
 
-                Intent intent = new Intent(ApplicationLoader.applicationContext, LaunchActivity.class);
-                intent.setAction("new_dialog");
                 ArrayList<ShortcutInfoCompat> arrayList = new ArrayList<>();
-                ShortcutInfoCompat shortcut = new ShortcutInfoCompat.Builder(ApplicationLoader.applicationContext, "compose")
-                        .setShortLabel(LocaleController.getString(R.string.NewConversationShortcut))
-                        .setLongLabel(LocaleController.getString(R.string.NewConversationShortcut))
-                        .setIcon(IconCompat.createWithResource(ApplicationLoader.applicationContext, R.drawable.shortcut_compose))
-                        .setRank(0)
-                        .setIntent(intent)
-                        .build();
-                if (recreateShortcuts) {
-                    ShortcutManagerCompat.pushDynamicShortcut(ApplicationLoader.applicationContext, shortcut);
-                } else {
-                    arrayList.add(shortcut);
-                    if (shortcutsToUpdate.contains("compose")) {
-                        ShortcutManagerCompat.updateShortcuts(ApplicationLoader.applicationContext, arrayList);
+                if (composeShortcut) {
+                    Intent intent = new Intent(ApplicationLoader.applicationContext, LaunchActivity.class);
+                    intent.setAction("new_dialog");
+                    ShortcutInfoCompat shortcut = new ShortcutInfoCompat.Builder(ApplicationLoader.applicationContext, "compose")
+                            .setShortLabel(LocaleController.getString(R.string.NewConversationShortcut))
+                            .setLongLabel(LocaleController.getString(R.string.NewConversationShortcut))
+                            .setIcon(IconCompat.createWithResource(ApplicationLoader.applicationContext, R.drawable.shortcut_compose))
+                            .setRank(0)
+                            .setIntent(intent)
+                            .build();
+                    if (recreateShortcuts) {
+                        ShortcutManagerCompat.pushDynamicShortcut(ApplicationLoader.applicationContext, shortcut);
                     } else {
-                        ShortcutManagerCompat.addDynamicShortcuts(ApplicationLoader.applicationContext, arrayList);
+                        arrayList.add(shortcut);
+                        if (shortcutsToUpdate.contains("compose")) {
+                            ShortcutManagerCompat.updateShortcuts(ApplicationLoader.applicationContext, arrayList);
+                        } else {
+                            ShortcutManagerCompat.addDynamicShortcuts(ApplicationLoader.applicationContext, arrayList);
+                        }
+                        arrayList.clear();
                     }
-                    arrayList.clear();
                 }
 
 

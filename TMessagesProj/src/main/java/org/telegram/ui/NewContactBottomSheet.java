@@ -69,6 +69,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
@@ -1082,6 +1083,11 @@ public class NewContactBottomSheet extends BottomSheet implements AdapterView.On
                         dismiss();
                     } else {
                         if (parentFragment.getParentActivity() == null) {
+                            return;
+                        }
+                        if (SupportController.getInstance(currentAccount).isActive()) {
+                            dismiss();
+                            BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.info, getString(R.string.NumberNotOnTelegram)).show();
                             return;
                         }
                         showEditDoneProgress(false, true);

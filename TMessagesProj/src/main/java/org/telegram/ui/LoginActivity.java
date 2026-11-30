@@ -144,6 +144,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.PasskeysController;
 import org.telegram.messenger.PushListenerController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportTrimRules;
 import org.telegram.messenger.SRPHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -2482,6 +2483,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     }
                     phoneField.onTextChange();
                     invalidateCountryHint();
+                    if (currentCountry != null && supportCountryName != SupportTrimRules.showsSupportCountryName(currentCountry.shortname, countryCodeForHint, phoneField.getText())) {
+                        setCountryHint(countryCodeForHint, currentCountry);
+                    }
                     ignoreOnPhoneChange = false;
                 }
             });
@@ -2779,6 +2783,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
 
         private String countryCodeForHint;
+        private boolean supportCountryName;
         private void setCountryHint(String code, CountrySelectActivity.Country country) {
             SpannableStringBuilder sb = new SpannableStringBuilder();
             String flag = LocaleController.getLanguageFlag(country.shortname);
@@ -2794,7 +2799,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     public void draw(@NonNull Canvas canvas, CharSequence text, int start, int end, float x, int top, int y, int bottom, @NonNull Paint paint) {}
                 }, flag.length(), flag.length() + 1, 0);
             }
-            sb.append(country.name);
+            supportCountryName = SupportTrimRules.showsSupportCountryName(country.shortname, code, phoneField == null ? null : phoneField.getText());
+            sb.append(supportCountryName ? getString(R.string.SupportLoginCountryName) : country.name);
             setCountryButtonText(Emoji.replaceEmoji(sb, countryButton.getCurrentView().getPaint().getFontMetricsInt(), false));
             countryCodeForHint = code;
             wasCountryHintIndex = -1;

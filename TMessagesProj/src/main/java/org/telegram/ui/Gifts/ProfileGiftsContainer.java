@@ -64,6 +64,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
@@ -1654,6 +1655,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     }
 
     private boolean shouldHideButton(int page) {
+        if ((page == 0 || !collections.isMine()) && SupportController.getInstance(currentAccount).isActive()) return true;
         if (page == 0) return false;
         final int index = page - 1;
         if (index < 0 || index >= collections.getCollections().size()) return true;

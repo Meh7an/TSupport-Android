@@ -184,6 +184,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.SecureDocument;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
@@ -14305,7 +14306,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             setImageIndex(index);
         } else if (fileLocation != null) {
             avatarsDialogId = object != null ? object.dialogId : 0;
-            canEditAvatar = object != null && object.canEdit;
+            canEditAvatar = object != null && object.canEdit && !(avatarsDialogId == UserConfig.getInstance(currentAccount).getClientUserId() && SupportController.getInstance(currentAccount).isActive());
             if (imageLocation == null && avatarsDialogId != 0) {
                 if (avatarsDialogId > 0) {
                     TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(avatarsDialogId);

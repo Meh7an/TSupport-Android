@@ -33,6 +33,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
@@ -99,7 +100,7 @@ public class ProfileWalletCardDialog extends Dialog {
         this.anchor = anchor;
         this.profileCard = profileCard;
         isSelf = user != null && user.id == UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId();
-        showSendMoney = user != null && !isSelf && MessagesController.getInstance(fragment.getCurrentAccount()).config.walletAvailable.get();
+        showSendMoney = user != null && !isSelf && MessagesController.getInstance(fragment.getCurrentAccount()).config.walletAvailable.get() && !SupportController.getInstance(fragment.getCurrentAccount()).isActive();
         showHowItWorks = user != null && !isSelf && !showSendMoney;
         anchor.getButtonBoundsOnScreen(source);
         AndroidUtilities.enableEdgeToEdge(getWindow());
@@ -311,7 +312,7 @@ public class ProfileWalletCardDialog extends Dialog {
     }
 
     private boolean showButton() {
-        return showSendMoney || showHowItWorks || isSelf;
+        return (showSendMoney || showHowItWorks || isSelf) && !SupportController.getInstance(fragment.getCurrentAccount()).isActive();
     }
 
     private int safeTop() {

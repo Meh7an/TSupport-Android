@@ -86,6 +86,7 @@ import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.Wallet.WalletActivity;
 import org.telegram.ui.supportmode.SupportSettingsActivity;
+import org.telegram.ui.supportmode.SupportSettingsRows;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -370,6 +371,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         };
         topView.addView(avatarTouchView, LayoutHelper.createFrame(120, 120, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 23 - 12, 0, 0));
         avatarTouchView.setOnClickListener(v -> {
+            if (SupportController.getInstance(currentAccount).isActive()) return;
             TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(UserConfig.getInstance(currentAccount).getClientUserId());
             if (user == null) {
                 user = UserConfig.getInstance(currentAccount).getCurrentUser();
@@ -441,6 +443,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         cameraButton.setPivotX(0);
         cameraButton.setPivotY(0);
         contentView.addView(cameraButton, contentView.indexOfChild(avatarGooey) + 1, LayoutHelper.createFrame(34, 34, Gravity.LEFT | Gravity.TOP));
+        if (SupportController.getInstance(currentAccount).isActive()) cameraButton.setVisibility(View.GONE);
 
         titleView = new TextView(context);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
@@ -852,6 +855,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         items.add(UItem.asCustomShadow(versionView));
+        if (SupportController.getInstance(currentAccount).isActive()) SupportSettingsRows.trim(items);
     }
 
     private void presentSettingFragment(BaseFragment fragment) {
@@ -909,6 +913,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
             return;
         }
+        if (SupportController.getInstance(currentAccount).isActive() && SupportSettingsRows.onClick(this, item, this::presentSettingFragment)) return;
         switch (item.id) {
             case 1:
                 presentSettingFragment(new UserInfoActivity());

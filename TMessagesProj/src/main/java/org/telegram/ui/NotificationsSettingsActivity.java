@@ -45,6 +45,7 @@ import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
@@ -210,7 +211,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         callsSection2Row = rowCount++;
 
         eventsSectionRow = rowCount++;
-        contactJoinedRow = rowCount++;
+        contactJoinedRow = SupportController.getInstance(currentAccount).isActive() ? -1 : rowCount++;
         pinnedMessageRow = rowCount++;
         otherSection2Row = rowCount++;
 

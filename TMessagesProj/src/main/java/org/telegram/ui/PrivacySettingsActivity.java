@@ -47,6 +47,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -724,12 +725,13 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     public void updateRows(boolean notify) {
         passkeysRow = -1;
         rowCount = 0;
+        final boolean support = SupportController.getInstance(currentAccount).isActive();
 
         securitySectionRow = rowCount++;
         passwordRow = rowCount++;
         autoDeleteMesages = rowCount++;
         passcodeRow = rowCount++;
-        if (getMessagesController().config.settingsDisplayPasskeys.get() && Build.VERSION.SDK_INT >= 28 && BuildVars.SUPPORTS_PASSKEYS) {
+        if (!support && getMessagesController().config.settingsDisplayPasskeys.get() && Build.VERSION.SDK_INT >= 28 && BuildVars.SUPPORTS_PASSKEYS) {
             passkeysRow = rowCount++;
         }
         if (currentPassword != null ? currentPassword.login_email_pattern != null : SharedConfig.hasEmailLogin) {
@@ -763,7 +765,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
             noncontactsRow = -1;
         }
         birthdayRow = rowCount++;
-        giftsRow = rowCount++;
+        giftsRow = support ? -1 : rowCount++;
         bioRow = rowCount++;
         musicRow = rowCount++;
         groupsRow = rowCount++;
@@ -781,36 +783,43 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         advancedSectionRow = rowCount++;
         deleteAccountRow = rowCount++;
         deleteAccountDetailRow = rowCount++;
-        botsSectionRow = rowCount++;
+        final boolean webSessions = webSessionsActivityPreload != null && webSessionsActivityPreload.getSessionsCount() > 0;
+        final boolean botsSection = !support || getUserConfig().hasSecureData || webSessions;
+        botsSectionRow = botsSection ? rowCount++ : -1;
         if (getUserConfig().hasSecureData) {
             passportRow = rowCount++;
         } else {
             passportRow = -1;
         }
-        paymentsClearRow = rowCount++;
-        if (!biometryBots.isEmpty()) {
+        paymentsClearRow = support ? -1 : rowCount++;
+        if (!support && !biometryBots.isEmpty()) {
             botsBiometryRow = rowCount++;
         } else {
             botsBiometryRow = -1;
         }
-        if (webSessionsActivityPreload != null && webSessionsActivityPreload.getSessionsCount() > 0) {
+        if (webSessions) {
             webSessionsRow = rowCount++;
             botsDetailRow = rowCount++;
             botsAndWebsitesShadowRow = -1;
         } else {
             webSessionsRow = -1;
             botsDetailRow = -1;
-            botsAndWebsitesShadowRow = rowCount++;
+            botsAndWebsitesShadowRow = botsSection ? rowCount++ : -1;
         }
-        contactsSectionRow = rowCount++;
-        contactsDeleteRow = rowCount++;
-        contactsSyncRow = rowCount++;
-        contactsSuggestRow = rowCount++;
-        contactsDetailRow = rowCount++;
-        secretSectionRow = rowCount++;
-        secretMapRow = rowCount++;
-        secretWebpageRow = rowCount++;
-        secretDetailRow = rowCount++;
+        if (support) {
+            contactsSectionRow = contactsDeleteRow = contactsSyncRow = contactsSuggestRow = contactsDetailRow = -1;
+            secretSectionRow = secretMapRow = secretWebpageRow = secretDetailRow = -1;
+        } else {
+            contactsSectionRow = rowCount++;
+            contactsDeleteRow = rowCount++;
+            contactsSyncRow = rowCount++;
+            contactsSuggestRow = rowCount++;
+            contactsDetailRow = rowCount++;
+            secretSectionRow = rowCount++;
+            secretMapRow = rowCount++;
+            secretWebpageRow = rowCount++;
+            secretDetailRow = rowCount++;
+        }
         if (listAdapter != null && notify) {
             listAdapter.notifyDataSetChanged();
         }
