@@ -242,6 +242,7 @@ import org.telegram.ui.Wallet.WalletSendSelectSender;
 import org.telegram.ui.bots.BotWebViewAttachedSheet;
 import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.bots.WebViewRequestProps;
+import org.telegram.ui.supportmode.SupportKeyRouter;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -8760,7 +8761,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         }
         try {
-            return super.dispatchKeyEvent(event);
+            return super.dispatchKeyEvent(event) || SupportKeyRouter.onUnhandledKey(this, event);
         } catch (Exception e) {
             FileLog.e(e);
         }

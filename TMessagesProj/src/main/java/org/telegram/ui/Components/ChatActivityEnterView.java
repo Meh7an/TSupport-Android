@@ -220,6 +220,7 @@ import org.telegram.ui.iv.RichHtml;
 import org.telegram.ui.iv.RichMessageConvert;
 import org.telegram.ui.supportmode.SupportChatSwitcher;
 import org.telegram.ui.supportmode.SupportDoneButton;
+import org.telegram.ui.supportmode.SupportKeyRouter;
 import org.telegram.ui.supportmode.SupportTemplatesComposer;
 
 import java.io.File;
@@ -8082,7 +8083,19 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.isCtrlPressed() && !event.isAltPressed() && handleFormattingShortcut(event)) {
                 return true;
             }
+            if (SupportKeyRouter.onComposerKey(parentFragment, event)) {
+                return true;
+            }
             return super.dispatchKeyEvent(event);
+        }
+
+        @Override
+        public boolean dispatchKeyEventPreIme(KeyEvent event) {
+            if (!preventInput && SupportKeyRouter.claimsBeforeIme(parentFragment, event)) {
+                dispatchKeyEvent(event);
+                return true;
+            }
+            return super.dispatchKeyEventPreIme(event);
         }
 
         private boolean handleFormattingShortcut(KeyEvent event) {
@@ -8535,6 +8548,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                     return true;
                 } else if (keyCode == KeyEvent.KEYCODE_ENTER && !keyEvent.isShiftPressed() && (sendByEnter ? !keyEvent.isCtrlPressed() : keyEvent.isCtrlPressed()) && keyEvent.getAction() == KeyEvent.ACTION_DOWN && editingMessageObject == null) {
+                    if (supportDone != null && supportDone.onReturnKey(keyEvent)) {
+                        return true;
+                    }
                     sendMessageAndSwitch();
                     return true;
                 }
@@ -8550,6 +8566,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     return true;
                 } else if (keyEvent != null && i == EditorInfo.IME_NULL) {
                     if (!keyEvent.isShiftPressed() && (sendByEnter ? !keyEvent.isCtrlPressed() : keyEvent.isCtrlPressed()) && keyEvent.getAction() == KeyEvent.ACTION_DOWN && editingMessageObject == null) {
+                        if (supportDone != null && supportDone.onReturnKey(keyEvent)) {
+                            return true;
+                        }
                         sendMessageAndSwitch();
                         return true;
                     }

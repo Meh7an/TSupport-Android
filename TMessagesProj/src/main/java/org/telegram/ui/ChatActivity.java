@@ -2080,6 +2080,9 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onMessageSend(CharSequence message, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars) {
+            if (supportSwitcher != null && scheduleDate == 0) {
+                supportSwitcher.recordSend();
+            }
             if (chatListItemAnimator != null) {
                 chatActivityEnterViewAnimateFromTop = chatActivityEnterView.getBackgroundTop();
                 if (chatActivityEnterViewAnimateFromTop != 0) {
@@ -13647,6 +13650,9 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void afterMessageSend() {
+        if (supportSwitcher != null && editingMessageObject == null) {
+            supportSwitcher.recordSend();
+        }
         messageSuggestionParams = null;
         if (threadMessageId == 0 || isTopic) {
             if (isTopic) {

@@ -18,6 +18,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.supportmode.SupportChatHistory;
 import org.telegram.messenger.supportmode.SupportChatWalk;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.supportmode.SupportDoneRules;
@@ -68,6 +69,18 @@ public final class SupportChatSwitcher implements NotificationCenter.Notificatio
 
     public void drop() {
         pendingTarget = SupportChatWalk.NO_TARGET;
+    }
+
+    public void recordSend() {
+        final long dialogId = SupportClaimScreens.chatDialogId(chat);
+        final SupportChatHistory history = support().getChatHistory();
+        if (dialogId != 0 && history != null) {
+            history.push(dialogId);
+        }
+    }
+
+    boolean switchByKey(long target) {
+        return switchTo(target);
     }
 
     public void afterSend() {

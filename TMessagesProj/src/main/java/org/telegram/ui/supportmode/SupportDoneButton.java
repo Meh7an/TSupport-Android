@@ -10,6 +10,7 @@ import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -122,6 +123,16 @@ public final class SupportDoneButton extends View
         raisedContainerAlpha = false;
         raiseContainerAlpha();
         container.setContentDescription(getString(R.string.SupportDoneNextAccessibility));
+    }
+
+    public boolean onReturnKey(KeyEvent event) {
+        if (!shown) {
+            return false;
+        }
+        if (event.getRepeatCount() == 0) {
+            done();
+        }
+        return true;
     }
 
     public boolean onTouch(MotionEvent event) {

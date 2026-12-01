@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -77,6 +78,7 @@ public class SupportController extends BaseController {
     private SupportTemplateFiles templateFiles;
     private SupportNotes notes;
     private SupportSearchReads searchReads;
+    private SupportChatHistory chatHistory;
     private final SupportSearchResults searchResults = new SupportSearchResults();
     private volatile long resetStartedAt;
     private long doneGuardDialogId;
@@ -721,6 +723,20 @@ public class SupportController extends BaseController {
     }
 
     public long unreadChat(long dialogId, int filterId, long[] searchResults, boolean downward) {
+        return walk(dialogId, filterId, searchResults, downward, false);
+    }
+
+    public long listNeighbour(long dialogId, int filterId, boolean downward) {
+        return walk(dialogId, filterId, searchResults.chats(), downward, true);
+    }
+
+    private long walk(
+        long dialogId,
+        int filterId,
+        long[] searchResults,
+        boolean downward,
+        boolean anyChat
+    ) {
         final SupportChatListLoader loader = getChatListLoader();
         final SupportChatOrder order = getChatOrder();
         if (loader == null || order == null) {
@@ -729,13 +745,29 @@ public class SupportController extends BaseController {
         final SupportOutgoingOnlyFilter hiding = getOutgoingOnlyFilter();
         final boolean hidden = hiding != null && hiding.isHidden(dialogId);
         final long target = new SupportChatSwitch(
-            currentAccount, loader, order, dialogId, hidden, getSearchReads()
+            currentAccount, loader, order, dialogId, hidden, getSearchReads(), anyChat
         ).target(filterId, searchResults, downward);
-        FileLog.d("SupportController account " + currentAccount + " unread "
+        FileLog.d("SupportController account " + currentAccount + (anyChat ? " neighbour " : " unread ")
             + (downward ? "next" : "previous") + " in filter " + filterId
             + (searchResults == null ? "" : " search " + searchResults.length) + ": "
             + (target == SupportChatWalk.NO_TARGET ? "none" : "found"));
         return target;
+    }
+
+    public SupportChatHistory getChatHistory() {
+        if (!isActive()) {
+            return null;
+        }
+        synchronized (sync) {
+            if (chatHistory == null) {
+                chatHistory = new SupportChatHistory();
+            }
+            return chatHistory;
+        }
+    }
+
+    public List<SupportShortcuts.KeyOverride> shortcutOverrides() {
+        return Collections.emptyList();
     }
 
     private void routeReceivedDraft(
@@ -934,6 +966,7 @@ public class SupportController extends BaseController {
             claims = null;
             notes = null;
             searchReads = null;
+            chatHistory = null;
             resetStartedAt = 0;
         }
         searchResults.reset();

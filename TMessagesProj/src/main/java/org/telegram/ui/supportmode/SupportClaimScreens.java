@@ -78,7 +78,7 @@ public final class SupportClaimScreens {
             && !chat.isInsideContainer;
     }
 
-    private static long chatDialogId(ChatActivity chat) {
+    static long chatDialogId(ChatActivity chat) {
         final long dialogId = chat.getDialogId();
         return isPlainChat(chat) && DialogObject.isUserDialog(dialogId) ? dialogId : 0;
     }
