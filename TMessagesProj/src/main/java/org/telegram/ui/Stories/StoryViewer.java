@@ -86,6 +86,7 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stories.recorder.LivePlayerView;
+import org.telegram.ui.supportmode.SupportKeyRouter;
 
 import java.util.ArrayList;
 
@@ -1113,7 +1114,11 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
                         return true;
                     }
 
-                    if (event != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+                    final boolean supportEscape = SupportKeyRouter.isViewerEscape(currentAccount, event);
+                    if (supportEscape && event.getAction() == KeyEvent.ACTION_DOWN) {
+                        return true;
+                    }
+                    if (event != null && (event.getKeyCode() == KeyEvent.KEYCODE_BACK || supportEscape) && event.getAction() == KeyEvent.ACTION_UP) {
                         onAttachedBackPressed();
                         return true;
                     }

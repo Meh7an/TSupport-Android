@@ -325,6 +325,7 @@ import org.telegram.ui.Stories.recorder.CaptionContainerView;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.Stories.recorder.KeyboardNotifier;
 import org.telegram.ui.Stories.recorder.StoryEntry;
+import org.telegram.ui.supportmode.SupportKeyRouter;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -24207,7 +24208,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         @Override
         public boolean dispatchKeyEventPreIme(KeyEvent event) {
-            if (event != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+            final boolean supportEscape = SupportKeyRouter.isViewerEscape(currentAccount, event);
+            if (supportEscape && event.getAction() == KeyEvent.ACTION_DOWN) {
+                return true;
+            }
+            if (event != null && (event.getKeyCode() == KeyEvent.KEYCODE_BACK || supportEscape) && event.getAction() == KeyEvent.ACTION_UP) {
                 if (textSelectionHelper.isInSelectionMode()) {
                     textSelectionHelper.clear();
                 }

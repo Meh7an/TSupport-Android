@@ -8333,6 +8333,40 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return position != SupportSearchBeside.NOT_SHOWN;
     }
 
+    public boolean supportIsSearchShown() {
+        return searchIsShowed;
+    }
+
+    public RecyclerListView supportMainList() {
+        return viewPages == null ? null : viewPages[0].listView;
+    }
+
+    public DialogsAdapter supportMainAdapter() {
+        return viewPages == null ? null : viewPages[0].dialogsAdapter;
+    }
+
+    public SearchViewPager supportSearchPager() {
+        return searchViewPager;
+    }
+
+    public void supportClickRow(View view, int position, RecyclerView.Adapter adapter) {
+        onItemClick(view, position, adapter, 0, 0);
+    }
+
+    public void supportTypeIntoSearch(String text) {
+        if (fragmentSearchField == null) {
+            return;
+        }
+        final EditText field = fragmentSearchField.editText;
+        if (searchIsShowed) {
+            field.getText().append(text);
+            field.setSelection(field.length());
+        } else {
+            search(text, true);
+        }
+        field.requestFocus();
+    }
+
     public void setOpenedDialogId(long dialogId, long topicId) {
         openedDialogId.dialogId = dialogId;
         openedDialogId.topicId = topicId;

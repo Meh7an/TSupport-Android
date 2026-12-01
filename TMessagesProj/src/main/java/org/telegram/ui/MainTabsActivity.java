@@ -956,6 +956,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         return dialogsActivity;
     }
 
+    public boolean isChatsTabShown() {
+        return viewPager != null && viewPager.getCurrentPosition() == positionChats();
+    }
+
     /* */
 
     public GlassTabView[] tabs;

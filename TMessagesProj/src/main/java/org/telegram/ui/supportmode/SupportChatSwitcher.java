@@ -96,6 +96,7 @@ public final class SupportChatSwitcher implements NotificationCenter.Notificatio
             return;
         }
         visible = true;
+        SupportDialogsKeys.revealChat(chat);
         final NotificationCenter center = NotificationCenter.getInstance(account);
         center.addObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
         center.addObserver(this, NotificationCenter.supportSettingsDidChange);
@@ -282,14 +283,8 @@ public final class SupportChatSwitcher implements NotificationCenter.Notificatio
     }
 
     private ChatActivity createChat(long target) {
-        final Bundle args = new Bundle();
-        if (DialogObject.isEncryptedDialog(target)) {
-            args.putInt("enc_id", DialogObject.getEncryptedChatId(target));
-        } else if (DialogObject.isUserDialog(target)) {
-            args.putLong("user_id", target);
-        } else if (DialogObject.isChatDialog(target)) {
-            args.putLong("chat_id", -target);
-        } else {
+        final Bundle args = SupportDialogsKeys.chatArgs(target);
+        if (args == null) {
             return null;
         }
         args.putInt("dialog_folder_id", chat.getDialogFolderId());

@@ -169,6 +169,10 @@ public final class SupportTemplatesComposer
         }
     }
 
+    public static void insertAtSelection(EditText field, String value) {
+        insert(field, value, null);
+    }
+
     public static void onComposerChanged(ChatActivityEnterView enterView) {
         final SupportTemplatesComposer composer = of(enterView);
         if (composer != null) {
@@ -581,7 +585,7 @@ public final class SupportTemplatesComposer
         BulletinFactory.of(chat).createSimpleBulletin(R.raw.info, getString(text)).show();
     }
 
-    private void insert(EditText field, String value, SupportTextRange range) {
+    private static void insert(EditText field, String value, SupportTextRange range) {
         final SupportTextRange target = range != null && range.fitsIn(field.getText())
             ? range
             : selection(field);

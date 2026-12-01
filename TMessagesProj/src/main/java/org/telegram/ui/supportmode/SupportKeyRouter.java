@@ -2,9 +2,9 @@ package org.telegram.ui.supportmode;
 
 import static org.telegram.messenger.LocaleController.getString;
 
-import android.app.Activity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.EditText;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
@@ -21,6 +21,8 @@ import org.telegram.messenger.supportmode.SupportKeyNames;
 import org.telegram.messenger.supportmode.SupportShortcutAction;
 import org.telegram.messenger.supportmode.SupportShortcuts;
 import org.telegram.messenger.supportmode.SupportTemplateFiles;
+import org.telegram.messenger.supportmode.SupportTypedText;
+import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ChatActivity;
@@ -29,6 +31,7 @@ import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.MainTabsActivity;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -54,6 +57,69 @@ public final class SupportKeyRouter {
         SupportShortcutAction.PREVIOUS_OPENED_CHAT,
         SupportShortcutAction.NEXT_OPENED_CHAT
     );
+    private static final List<SupportShortcutAction> LIST_ACTIONS = Arrays.asList(
+        SupportShortcutAction.RELOAD_TEMPLATES,
+        SupportShortcutAction.PREVIOUS_CHAT,
+        SupportShortcutAction.NEXT_CHAT
+    );
+    private static final List<SupportShortcutAction> ROOT_LIST_ACTIONS = Arrays.asList(
+        SupportShortcutAction.RELOAD_TEMPLATES,
+        SupportShortcutAction.PREVIOUS_CHAT,
+        SupportShortcutAction.NEXT_CHAT,
+        SupportShortcutAction.PREVIOUS_OPENED_CHAT,
+        SupportShortcutAction.NEXT_OPENED_CHAT,
+        SupportShortcutAction.OPEN_ABUSE_BOT
+    );
+
+    private static final class Target {
+
+        final BaseFragment fragment;
+        final ChatActivity chat;
+        final ChatActivity preview;
+        final DialogsActivity list;
+        final boolean rootList;
+
+        Target(BaseFragment fragment, ChatActivity chat, ChatActivity preview, BaseFragment listFragment) {
+            this.fragment = fragment;
+            this.chat = chat;
+            this.preview = preview;
+            final DialogsActivity shown = listFragment == null ? null : SupportDialogsKeys.listShownBy(listFragment);
+            final ActionBar bar = shown == null ? null : shown.getActionBar();
+            this.list = bar != null && bar.isActionModeShowed() ? null : shown;
+            this.rootList = list != null && listFragment instanceof MainTabsActivity;
+        }
+
+        static Target of(BaseFragment fragment) {
+            if (!(fragment instanceof ChatActivity)) {
+                return new Target(fragment, null, null, fragment);
+            }
+            final ChatActivity chat = (ChatActivity) fragment;
+            if (chat.isInPreviewMode()) {
+                return new Target(fragment, null, chat, SupportDialogsKeys.underPreview(chat));
+            }
+            return new Target(fragment, chat, null, SupportDialogsKeys.leftTop(chat));
+        }
+
+        List<SupportShortcutAction> actions() {
+            if (preview != null) {
+                return list == null ? OTHER_ACTIONS : LIST_ACTIONS;
+            }
+            if (chat == null) {
+                return list == null ? OTHER_ACTIONS : rootList ? ROOT_LIST_ACTIONS : LIST_ACTIONS;
+            }
+            final List<SupportShortcutAction> chatActions =
+                SupportClaimScreens.chatDialogId(chat) != 0 ? SUPPORT_CHAT_ACTIONS : CHAT_ACTIONS;
+            if (list == null) {
+                return chatActions;
+            }
+            final List<SupportShortcutAction> actions = new ArrayList<>(chatActions);
+            actions.add(SupportShortcutAction.SHOW_CURRENT_CHAT);
+            if (rootList) {
+                actions.add(SupportShortcutAction.OPEN_ABUSE_BOT);
+            }
+            return actions;
+        }
+    }
 
     private SupportKeyRouter() {
     }
@@ -63,11 +129,11 @@ public final class SupportKeyRouter {
             return false;
         }
         final BaseFragment fragment = topFragment(activity);
-        return fragment != null && route(fragment, event);
+        return fragment != null && route(fragment, event, true);
     }
 
     public static boolean onComposerKey(ChatActivity chat, KeyEvent event) {
-        return chat != null && route(chat, event);
+        return chat != null && route(chat, event, false);
     }
 
     public static boolean claimsBeforeIme(ChatActivity chat, KeyEvent event) {
@@ -79,7 +145,17 @@ public final class SupportKeyRouter {
             return false;
         }
         final SupportKeyCombo combo = comboOf(event);
-        return combo != null && (combo.isFormatKey() || match(chat, combo, support) != null);
+        if (combo == null) {
+            return false;
+        }
+        final Target target = Target.of(chat);
+        return combo.isFormatKey() || match(target, combo, support) != null || takesPreviewKey(target, combo, event);
+    }
+
+    public static boolean isViewerEscape(int account, KeyEvent event) {
+        return event != null && event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE
+            && KeyEvent.metaStateHasNoModifiers(event.getMetaState())
+            && SupportController.getInstance(account).isActive();
     }
 
     private static BaseFragment topFragment(LaunchActivity activity) {
@@ -97,72 +173,107 @@ public final class SupportKeyRouter {
         return LaunchActivity.getLastFragment();
     }
 
-    private static boolean route(BaseFragment fragment, KeyEvent event) {
+    private static boolean route(BaseFragment fragment, KeyEvent event, boolean unhandled) {
         final SupportController support = SupportController.getInstance(fragment.getCurrentAccount());
         if (!support.isActive() || BaseFragment.hasSheets(fragment)
             || fragment.getParentActivity() == null) {
             return false;
         }
         final SupportKeyCombo combo = comboOf(event);
-        final SupportShortcutAction action = combo == null ? null : match(fragment, combo, support);
-        if (action == null) {
+        if (combo == null) {
             return false;
         }
-        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-            FileLog.d("SupportKeyRouter account " + fragment.getCurrentAccount() + " " + action.id);
-            perform(action, fragment, chatOf(fragment), support);
+        final Target target = Target.of(fragment);
+        final SupportShortcutAction action = match(target, combo, support);
+        if (action != null) {
+            if (isNewPress(event)) {
+                FileLog.d("SupportKeyRouter account " + fragment.getCurrentAccount() + " " + action.id);
+                perform(action, target, support);
+            }
+            return true;
         }
-        return true;
+        if (takesPreviewKey(target, combo, event)) {
+            if (isNewPress(event) && isPlainReturn(combo)) {
+                SupportDialogsKeys.openPreview(target.list, target.preview);
+            }
+            return true;
+        }
+        if (!unhandled || event.getAction() != KeyEvent.ACTION_DOWN) {
+            return false;
+        }
+        if (target.chat != null) {
+            return typeIntoChat(target.chat, event);
+        }
+        if (target.rootList) {
+            final String text = typedText(event, target.list.supportIsSearchShown());
+            if (text != null) {
+                target.list.supportTypeIntoSearch(text);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isNewPress(KeyEvent event) {
+        return event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0;
+    }
+
+    private static boolean isPlainReturn(SupportKeyCombo combo) {
+        return SupportKeyCombo.RETURN.equals(combo.key) && combo.modifiers == 0;
+    }
+
+    private static boolean takesPreviewKey(Target target, SupportKeyCombo combo, KeyEvent event) {
+        return target.preview != null && target.list != null
+            && (isPlainReturn(combo) || typedText(event, true) != null);
+    }
+
+    private static String typedText(KeyEvent event, boolean appending) {
+        return SupportTypedText.of(
+            event.getUnicodeChar(),
+            SupportKeyNames.modifiers(event.getMetaState()),
+            appending
+        );
     }
 
     private static SupportKeyCombo comboOf(KeyEvent event) {
         return SupportKeyNames.combo(event.getKeyCode(), event.getMetaState(), event.getUnicodeChar(0));
     }
 
-    private static ChatActivity chatOf(BaseFragment fragment) {
-        return fragment instanceof ChatActivity && !fragment.isInPreviewMode()
-            ? (ChatActivity) fragment
-            : null;
-    }
-
     private static SupportShortcutAction match(
-        BaseFragment fragment,
+        Target target,
         SupportKeyCombo combo,
         SupportController support
     ) {
-        final ChatActivity chat = chatOf(fragment);
-        final List<SupportShortcutAction> available = chat == null
-            ? OTHER_ACTIONS
-            : SupportClaimScreens.chatDialogId(chat) != 0 ? SUPPORT_CHAT_ACTIONS : CHAT_ACTIONS;
-        return SupportShortcuts.action(combo, available, support.shortcutOverrides());
+        return SupportShortcuts.action(combo, target.actions(), support.shortcutOverrides());
     }
 
-    private static void perform(
-        SupportShortcutAction action,
-        BaseFragment fragment,
-        ChatActivity chat,
-        SupportController support
-    ) {
+    private static void perform(SupportShortcutAction action, Target target, SupportController support) {
         switch (action) {
             case RELOAD_TEMPLATES:
-                reloadTemplates(fragment, support);
+                reloadTemplates(target.fragment, support);
                 break;
             case MUTE_CHAT:
-                toggleMute(chat);
+                toggleMute(target.chat);
                 break;
             case SEND_AND_STAY:
-                sendAndStay(chat);
+                sendAndStay(target.chat);
                 break;
             case CLOSE_CHAT:
-                closeChat(chat);
+                closeChat(target.chat);
                 break;
             case PREVIOUS_CHAT:
             case NEXT_CHAT:
-                walkList(chat, support, action == SupportShortcutAction.NEXT_CHAT);
+                walkList(target, support, action == SupportShortcutAction.NEXT_CHAT);
                 break;
             case PREVIOUS_OPENED_CHAT:
             case NEXT_OPENED_CHAT:
-                walkHistory(chat, support, action == SupportShortcutAction.NEXT_OPENED_CHAT ? 1 : -1);
+                walkHistory(target, support, action == SupportShortcutAction.NEXT_OPENED_CHAT ? 1 : -1);
+                break;
+            case SHOW_CURRENT_CHAT:
+                SupportDialogsKeys.reveal(target.list, target.chat.getDialogId(), true);
+                break;
+            case OPEN_ABUSE_BOT:
+                SupportAbuseBotButton.open(target.list);
                 break;
             default:
                 break;
@@ -209,34 +320,70 @@ public final class SupportKeyRouter {
         }
     }
 
-    private static void walkList(ChatActivity chat, SupportController support, boolean downward) {
+    private static boolean typeIntoChat(ChatActivity chat, KeyEvent event) {
+        final ChatActivityEnterView enterView = chat.getChatActivityEnterView();
+        final ActionBar bar = chat.getActionBar();
+        if (enterView == null || enterView.getVisibility() != View.VISIBLE || chat.isPaused()
+            || enterView.isRecordingAudioVideo()
+            || bar != null && (bar.isActionModeShowed() || bar.isSearchFieldVisible())) {
+            return false;
+        }
+        final EditText field = enterView.getEditField();
+        if (field == null || field.isFocused() || !field.isShown()) {
+            return false;
+        }
+        final String text = typedText(event, field.length() != 0);
+        if (text == null) {
+            return false;
+        }
+        enterView.setFieldFocused();
+        SupportTemplatesComposer.insertAtSelection(field, text);
+        return true;
+    }
+
+    private static void walkList(Target target, SupportController support, boolean downward) {
+        if (target.preview != null) {
+            SupportDialogsKeys.movePreview(target.list, target.preview, support, downward);
+            return;
+        }
+        if (target.chat == null) {
+            if (!target.list.supportWalkSearchResults(downward) && !target.list.supportIsSearchShown()) {
+                SupportDialogsKeys.openTopChat(target.list);
+            }
+            return;
+        }
+        final ChatActivity chat = target.chat;
         final SupportChatSwitcher switcher = chat.getSupportSwitcher();
         if (switcher == null || chat.isPaused()) {
             return;
         }
-        final DialogsActivity dialogs = dialogsBeside(chat);
+        final DialogsActivity dialogs = AndroidUtilities.isTablet() ? SupportDialogsKeys.listUnder(chat) : null;
         if (dialogs != null && dialogs.supportWalkSearchResults(downward)) {
             return;
         }
-        final long target = support.listNeighbour(chat.getDialogId(), chat.getDialogFilterId(), downward);
-        if (target != SupportChatWalk.NO_TARGET) {
-            switcher.switchByKey(target);
+        final long next = support.listNeighbour(chat.getDialogId(), chat.getDialogFilterId(), downward);
+        if (next != SupportChatWalk.NO_TARGET) {
+            switcher.switchByKey(next);
         }
     }
 
-    private static void walkHistory(ChatActivity chat, SupportController support, int direction) {
-        final SupportChatSwitcher switcher = chat.getSupportSwitcher();
+    private static void walkHistory(Target target, SupportController support, int direction) {
         final SupportChatHistory history = support.getChatHistory();
-        if (switcher == null || history == null || chat.isPaused()) {
+        final ChatActivity chat = target.chat;
+        final SupportChatSwitcher switcher = chat == null ? null : chat.getSupportSwitcher();
+        if (history == null || chat != null && (switcher == null || chat.isPaused())) {
             return;
         }
-        final int steps = history.steps(direction, chat.getDialogId());
-        final long target = history.target(steps);
-        if (target == SupportChatHistory.NO_TARGET || !isKnown(chat.getCurrentAccount(), target)) {
+        final int steps = history.steps(direction, chat == null ? 0 : chat.getDialogId());
+        final long next = history.target(steps);
+        if (next == SupportChatHistory.NO_TARGET || !isKnown(target.fragment.getCurrentAccount(), next)) {
             return;
         }
         history.move(steps);
-        if (!switcher.switchByKey(target)) {
+        final boolean opened = switcher != null
+            ? switcher.switchByKey(next)
+            : SupportDialogsKeys.openChat(target.list, next);
+        if (!opened) {
             history.move(-steps);
         }
     }
@@ -250,23 +397,5 @@ public final class SupportKeyRouter {
             return controller.getUser(dialogId) != null;
         }
         return controller.getChat(-dialogId) != null;
-    }
-
-    private static DialogsActivity dialogsBeside(ChatActivity chat) {
-        final Activity activity = chat.getParentActivity();
-        if (!AndroidUtilities.isTablet() || !(activity instanceof LaunchActivity)) {
-            return null;
-        }
-        final List<BaseFragment> stack = ((LaunchActivity) activity).getActionBarLayout().getFragmentStack();
-        for (int i = stack.size() - 1; i >= 0; i--) {
-            final BaseFragment fragment = stack.get(i);
-            if (fragment instanceof DialogsActivity) {
-                return (DialogsActivity) fragment;
-            }
-            if (fragment instanceof MainTabsActivity) {
-                return ((MainTabsActivity) fragment).getDialogsActivity();
-            }
-        }
-        return null;
     }
 }
