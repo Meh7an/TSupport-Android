@@ -8,9 +8,11 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.view.View;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
@@ -50,6 +52,7 @@ public class SupportSettingsActivity extends UniversalFragment
     public static final int ID_AUTO_DOWNLOAD = 16;
     public static final int ID_IN_APP_NOTIFICATIONS = 17;
     private static final int ID_HIDE_PROFILE_PHOTOS = 18;
+    private static final int ID_SHORTCUTS = 19;
     private static final int ID_PERIOD_FIRST = 100;
     private static final int ID_SWITCH_FIRST = 200;
     private static final int ID_TEMPLATE_FILE_FIRST = 1000;
@@ -109,6 +112,14 @@ public class SupportSettingsActivity extends UniversalFragment
             listView.highlightRow(() -> listView.findPositionByItemId(itemId));
         }
         return fragmentView;
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (listView != null) {
+            listView.adapter.update(true);
+        }
     }
 
     @Override
@@ -188,6 +199,10 @@ public class SupportSettingsActivity extends UniversalFragment
             final String date = LocaleController.getInstance().getChatFullDate().format(state.holeTimestamp * 1000L);
             items.add(UItem.asButton(ID_LOAD_MORE, getString(R.string.SupportChatLoadingLoadMore)).accent());
             items.add(UItem.asShadow(formatString(R.string.SupportChatLoadingLoadedBackTo, date)));
+        }
+        if (AndroidUtilities.usingHardwareInput) {
+            items.add(UItem.asButton(ID_SHORTCUTS, getString(R.string.SupportShortcutsTitle)));
+            items.add(UItem.asShadow(null));
         }
         fillTemplateItems(items, settings);
     }
@@ -297,6 +312,8 @@ public class SupportSettingsActivity extends UniversalFragment
             pickTemplateFiles();
         } else if (item.id == ID_TEMPLATES_RELOAD) {
             reloadTemplates();
+        } else if (item.id == ID_SHORTCUTS) {
+            presentFragment(new SupportShortcutsActivity());
         } else if (item.id == ID_TEMPLATES_OWN) {
             presentFragment(SupportTemplatesListActivity.forOwn());
         } else if (item.id >= ID_TEMPLATE_FILE_FIRST

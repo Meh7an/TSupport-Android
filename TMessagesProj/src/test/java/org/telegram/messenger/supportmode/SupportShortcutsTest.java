@@ -19,6 +19,7 @@ public class SupportShortcutsTest {
     private static final int CONTROL_SHIFT = SupportKeyCombo.CONTROL | SupportKeyCombo.SHIFT;
     private static final int META_SHIFT = SupportKeyCombo.META | SupportKeyCombo.SHIFT;
     private static final List<SupportShortcuts.KeyOverride> NONE = Collections.emptyList();
+    private static final List<SupportKeyCombo> NONE_COMBOS = Collections.emptyList();
 
     private final SupportKeyCombo metaShiftM = new SupportKeyCombo("M", META_SHIFT);
     private final SupportKeyCombo controlShiftM = new SupportKeyCombo("M", CONTROL_SHIFT);
@@ -251,5 +252,22 @@ public class SupportShortcutsTest {
         assertEquals(SupportKeyCombo.ALT, SupportKeyNames.modifiers(KeyEvent.META_ALT_ON));
         assertEquals(SupportKeyCombo.META, SupportKeyNames.modifiers(KeyEvent.META_META_ON));
         assertEquals(controlShiftM, SupportKeyNames.combo(KeyEvent.KEYCODE_M, meta, 'm'));
+    }
+
+    @Test
+    public void labelsSpellOutModifiersInAFixedOrder() {
+        final int all = SupportKeyCombo.ALL_MODIFIERS;
+        assertEquals("Ctrl+Shift+M", SupportKeyLabel.of(controlShiftM, "Esc", "Space"));
+        assertEquals("Ctrl+Alt+Shift+Meta+F5", SupportKeyLabel.of(new SupportKeyCombo("F5", all), "Esc", "Space"));
+        assertEquals("Esc", SupportKeyLabel.of(new SupportKeyCombo(SupportKeyCombo.ESCAPE, 0), "Esc", "Space"));
+        assertEquals("Ctrl+Space",
+            SupportKeyLabel.of(new SupportKeyCombo(SupportKeyCombo.SPACE, SupportKeyCombo.CONTROL), "Esc", "Space"));
+        assertEquals("Ctrl+Shift+Enter",
+            SupportKeyLabel.of(new SupportKeyCombo(SupportKeyCombo.RETURN, CONTROL_SHIFT), "Esc", "Space"));
+        assertEquals("Alt+" + new String(Character.toChars(0x2191)),
+            SupportKeyLabel.of(new SupportKeyCombo(SupportKeyCombo.UP, SupportKeyCombo.ALT), "Esc", "Space"));
+        assertEquals("F5, Ctrl+Shift+R",
+            SupportKeyLabel.of(SupportShortcutAction.RELOAD_TEMPLATES.defaultCombos, "Esc", "Space"));
+        assertEquals("", SupportKeyLabel.of(NONE_COMBOS, "Esc", "Space"));
     }
 }

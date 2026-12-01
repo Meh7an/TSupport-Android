@@ -235,7 +235,7 @@ public final class SupportKeyRouter {
         );
     }
 
-    private static SupportKeyCombo comboOf(KeyEvent event) {
+    static SupportKeyCombo comboOf(KeyEvent event) {
         return SupportKeyNames.combo(event.getKeyCode(), event.getMetaState(), event.getUnicodeChar(0));
     }
 

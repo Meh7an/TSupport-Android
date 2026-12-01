@@ -63,6 +63,8 @@ public class SupportController extends BaseController {
     private boolean backgroundTasksStarted;
     private SupportSettingsPreferences settingsPreferences;
     private SupportSettings settings;
+    private String shortcutOverridesEncoded = SupportSettings.DEFAULT_SHORTCUT_OVERRIDES;
+    private List<SupportShortcuts.KeyOverride> shortcutOverrides = Collections.emptyList();
     private SupportPremiumStatus premiumStatus;
     private SupportSendReader sendReader;
     private SupportDeletedUsers deletedUsers;
@@ -767,7 +769,25 @@ public class SupportController extends BaseController {
     }
 
     public List<SupportShortcuts.KeyOverride> shortcutOverrides() {
-        return Collections.emptyList();
+        final SupportSettings local = getSettings();
+        if (local == null) {
+            return Collections.emptyList();
+        }
+        final String encoded = local.getShortcutOverrides();
+        synchronized (sync) {
+            if (!encoded.equals(shortcutOverridesEncoded)) {
+                shortcutOverrides = SupportShortcutCodec.decode(encoded);
+                shortcutOverridesEncoded = encoded;
+            }
+            return shortcutOverrides;
+        }
+    }
+
+    public void setShortcutOverrides(List<SupportShortcuts.KeyOverride> overrides) {
+        final SupportSettings local = getSettings();
+        if (local != null) {
+            local.setShortcutOverrides(SupportShortcutCodec.encode(overrides));
+        }
     }
 
     private void routeReceivedDraft(
