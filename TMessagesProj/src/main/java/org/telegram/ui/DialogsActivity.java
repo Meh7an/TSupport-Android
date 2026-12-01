@@ -7983,6 +7983,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 fragmentSearchField.editText.setSelection(supportHashtag.length());
                 return;
             }
+            searchViewPager.dialogsSearchAdapter.selectSupportActive(position);
             if (obj instanceof TLRPC.User) {
                 dialogId = ((TLRPC.User) obj).id;
                 if (!onlySelect) {
@@ -8113,7 +8114,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 closeSearch();
             } else {
                 if (searchObject != null) {
-                    if (searchViewPager != null) {
+                    if (searchViewPager != null && !searchViewPager.dialogsSearchAdapter.isSupportActive(position)) {
                         searchViewPager.dialogsSearchAdapter.putRecentSearch(searchDialogId, searchObject);
                     }
                     searchObject = null;

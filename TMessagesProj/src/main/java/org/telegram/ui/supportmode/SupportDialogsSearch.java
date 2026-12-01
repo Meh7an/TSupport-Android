@@ -16,6 +16,8 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportActiveChats;
+import org.telegram.messenger.supportmode.SupportChatHistory;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.messenger.supportmode.SupportSearchReads;
 import org.telegram.messenger.supportmode.SupportSearchResults;
@@ -27,6 +29,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Adapters.DialogsSearchAdapter;
 import org.telegram.ui.Cells.DialogCell;
+import org.telegram.ui.Cells.GraySectionCell;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.DialogsActivity;
@@ -50,6 +53,7 @@ public final class SupportDialogsSearch
     private final boolean eligible;
     private final ArrayList<String> hashtags = new ArrayList<>();
     private final ArrayList<MessageObject> posts = new ArrayList<>();
+    private final ArrayList<SupportActiveChats.Row> active = new ArrayList<>();
     private final Runnable refresh = this::refresh;
     private final SupportSearchBeside beside;
     private String query;
@@ -89,6 +93,7 @@ public final class SupportDialogsSearch
         query = text;
         posts.clear();
         hashtags.clear();
+        refreshActive();
         if (text == null || text.isEmpty()) {
             final SupportSearchReads reads = support().getSearchReads();
             if (reads != null) {
@@ -107,6 +112,71 @@ public final class SupportDialogsSearch
 
     public int headCount() {
         return hashtags.size();
+    }
+
+    public int activeCount() {
+        return active.isEmpty() ? 0 : active.size() + 1;
+    }
+
+    public Object activeItem(int index) {
+        if (index <= 0 || index > active.size()) {
+            return null;
+        }
+        final long dialogId = active.get(index - 1).dialogId;
+        final MessagesController controller = MessagesController.getInstance(account);
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            return controller.getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
+        }
+        if (DialogObject.isUserDialog(dialogId)) {
+            return controller.getUser(dialogId);
+        }
+        return controller.getChat(-dialogId);
+    }
+
+    public void bindActiveHeader(GraySectionCell cell) {
+        cell.setText(LocaleController.getString(R.string.SupportActiveChatsHeader));
+    }
+
+    public boolean selectActive(int index) {
+        if (index <= 0 || index > active.size()) {
+            return false;
+        }
+        final SupportActiveChats.Row row = active.get(index - 1);
+        final SupportChatHistory chatHistory = support().getChatHistory();
+        if (chatHistory != null) {
+            chatHistory.select(row.index, row.dialogId);
+        }
+        return true;
+    }
+
+    private boolean refreshActive() {
+        final ArrayList<Long> before = activeIds();
+        active.clear();
+        final SupportChatHistory chatHistory = support().getChatHistory();
+        if (applies() && (query == null || query.isEmpty()) && adapter.supportFolderId() == 0
+            && chatHistory != null) {
+            active.addAll(SupportActiveChats.rows(chatHistory.dialogIds(), this::isKnown));
+        }
+        return !before.equals(activeIds());
+    }
+
+    private ArrayList<Long> activeIds() {
+        final ArrayList<Long> ids = new ArrayList<>(active.size());
+        for (SupportActiveChats.Row row : active) {
+            ids.add(row.dialogId);
+        }
+        return ids;
+    }
+
+    private boolean isKnown(long dialogId) {
+        final MessagesController controller = MessagesController.getInstance(account);
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            return controller.getEncryptedChat(DialogObject.getEncryptedChatId(dialogId)) != null;
+        }
+        if (DialogObject.isUserDialog(dialogId)) {
+            return controller.getUser(dialogId) != null;
+        }
+        return controller.getChat(-dialogId) != null;
     }
 
     public int tailCount() {
@@ -244,6 +314,9 @@ public final class SupportDialogsSearch
 
     public void setShown(boolean shown) {
         support().setSearchResults(this, shown);
+        if (shown && refreshActive()) {
+            adapter.notifyDataSetChanged();
+        }
     }
 
     @Override
@@ -326,7 +399,8 @@ public final class SupportDialogsSearch
 
     @Override
     public void didReceivedNotification(int id, int notificationAccount, Object... args) {
-        if (!oneRowPerChat() || grouped.isEmpty()) {
+        final boolean showsActive = applies() && (query == null || query.isEmpty());
+        if (!showsActive && (!oneRowPerChat() || grouped.isEmpty())) {
             return;
         }
         if (id == NotificationCenter.updateInterfaces) {
@@ -343,7 +417,10 @@ public final class SupportDialogsSearch
 
     private void refresh() {
         refreshScheduled = false;
-        adapter.notifyDataSetChanged();
+        final boolean changed = refreshActive();
+        if (changed || !active.isEmpty() || oneRowPerChat() && !grouped.isEmpty()) {
+            adapter.notifyDataSetChanged();
+        }
     }
 
     private void showResultsMenu(BaseFragment fragment, View view) {

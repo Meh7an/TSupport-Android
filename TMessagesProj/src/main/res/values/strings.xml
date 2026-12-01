@@ -12343,6 +12343,7 @@
     <string name="SupportSearchResults">Search results</string>
     <string name="SupportSearchOnePerChat">Only one from chat</string>
     <string name="SupportSearchAllMessages">Show all messages</string>
+    <string name="SupportActiveChatsHeader">Active</string>
     <string name="SupportAlsoBanHeader">Also ban from</string>
     <string name="SupportAlsoBanned_one">Also banned from %1$d other group.</string>
     <string name="SupportAlsoBanned_other">Also banned from %1$d other groups.</string>

@@ -1354,7 +1354,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     public int getRecentItemsCount() {
         ArrayList<RecentSearchObject> recent = searchWas ? filtered2RecentSearchObjects : filteredRecentSearchObjects;
-        return (!recent.isEmpty() ? recent.size() + 1 : 0) + (hasHints() ? 1 : 0);
+        return (!recent.isEmpty() ? recent.size() + 1 : 0) + (hasHints() ? 1 : 0) + supportSearch.activeCount();
     }
 
     public int getRecentResultsCount() {
@@ -1476,7 +1476,34 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     public boolean onSupportLongClick(View view, int position) {
+        if (supportActiveIndex(position) >= 0) {
+            return true;
+        }
         return supportSearch.onLongClick(dialogsActivity, view, position, getItem(position));
+    }
+
+    public boolean selectSupportActive(int position) {
+        return supportSearch.selectActive(supportActiveIndex(position));
+    }
+
+    public boolean isSupportActive(int position) {
+        return supportActiveIndex(position) >= 0;
+    }
+
+    public int supportFolderId() {
+        return folderId;
+    }
+
+    private int supportActiveIndex(int position) {
+        if (!isRecentSearchDisplayed() || !searchResultHashtags.isEmpty()) {
+            return -1;
+        }
+        int i = position - supportSearch.headCount();
+        if (!publicPosts.isEmpty()) {
+            i -= 1 + publicPosts.size();
+        }
+        i -= hasHints() ? 1 : 0;
+        return i >= 0 && i < supportSearch.activeCount() ? i : -1;
     }
 
     public long supportOpenChat(MessageObject message) {
@@ -1534,6 +1561,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         }
         if (isRecentSearchDisplayed()) {
             int offset = (hasHints() ? 1 : 0);
+            if (i >= offset && i - offset < supportSearch.activeCount()) {
+                return supportSearch.activeItem(i - offset);
+            }
+            offset += supportSearch.activeCount();
             ArrayList<RecentSearchObject> recent = searchWas ? filtered2RecentSearchObjects : filteredRecentSearchObjects;
             if (i > offset && i - 1 - offset < recent.size()) {
                 TLObject object = recent.get(i - 1 - offset).object;
@@ -2073,7 +2104,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                         if (position < offset) {
                             cell.setText(LocaleController.getString(R.string.ChatHints));
                             return;
-                        } else if (position == offset && isRecentSearchDisplayed()) {
+                        } else if (isRecentSearchDisplayed() && position - offset < supportSearch.activeCount()) {
+                            supportSearch.bindActiveHeader(cell);
+                            return;
+                        } else if (position == offset + supportSearch.activeCount() && isRecentSearchDisplayed()) {
                             if (!searchWas) {
                                 cell.setText(LocaleController.getString(R.string.Recent), LocaleController.getString(R.string.ClearButton), v -> {
                                     if (delegate != null) {
@@ -2350,6 +2384,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             if (i < offset) {
                 return VIEW_TYPE_CATEGORY_LIST;
             }
+            if (i - offset < supportSearch.activeCount()) {
+                return i == offset ? VIEW_TYPE_GRAY_SECTION : VIEW_TYPE_PROFILE_CELL;
+            }
+            offset += supportSearch.activeCount();
             if (i == offset) {
                 return VIEW_TYPE_GRAY_SECTION;
             }
