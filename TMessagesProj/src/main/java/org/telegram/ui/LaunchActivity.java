@@ -242,6 +242,7 @@ import org.telegram.ui.Wallet.WalletSendSelectSender;
 import org.telegram.ui.bots.BotWebViewAttachedSheet;
 import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.bots.WebViewRequestProps;
+import org.telegram.ui.supportmode.SupportInfoPane;
 import org.telegram.ui.supportmode.SupportKeyRouter;
 
 import java.io.BufferedReader;
@@ -313,6 +314,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     public ActionBarLayout actionBarLayout;
     private ActionBarLayout layersActionBarLayout;
     public ActionBarLayout rightActionBarLayout;
+    private SupportInfoPane supportInfoPane;
     private RelativeLayout launchLayout;
     private FrameLayout shadowTablet;
     private SizeNotifierFrameLayout backgroundTablet;
@@ -962,8 +964,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     }
                     if (!tabletFullSize) {
                         final int leftWidth = AndroidUtilities.getTabletLeftFragmentSize(width, insets.left, insets.right);
+                        final int infoWidth = supportInfoPane != null ? supportInfoPane.measure(width - leftWidth, insets.right, height) : 0;
                         actionBarLayout.getView().measure(MeasureSpec.makeMeasureSpec(leftWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
-                        rightActionBarLayout.getView().measure(MeasureSpec.makeMeasureSpec(width - leftWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+                        rightActionBarLayout.getView().measure(MeasureSpec.makeMeasureSpec(width - leftWidth - infoWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
                     } else {
                         actionBarLayout.getView().measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
                     }
@@ -985,6 +988,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         final int leftWidth = AndroidUtilities.getTabletLeftFragmentSize(width, insets.left, insets.right);
                         actionBarLayout.getView().layout(0, 0, actionBarLayout.getView().getMeasuredWidth(), actionBarLayout.getView().getMeasuredHeight());
                         rightActionBarLayout.getView().layout(leftWidth, 0, leftWidth + rightActionBarLayout.getView().getMeasuredWidth(), rightActionBarLayout.getView().getMeasuredHeight());
+                        if (supportInfoPane != null) {
+                            supportInfoPane.layout(width, height);
+                        }
                     } else {
                         actionBarLayout.getView().layout(0, 0, actionBarLayout.getView().getMeasuredWidth(), actionBarLayout.getView().getMeasuredHeight());
                     }
@@ -1050,6 +1056,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             rightActionBarLayout.setFragmentStack(rightFragmentsStack);
             rightActionBarLayout.setDelegate(this);
             launchLayout.addView(rightActionBarLayout.getView());
+            supportInfoPane = SupportInfoPane.install(this, launchLayout, rightActionBarLayout);
 
             shadowTablet = new FrameLayout(this);
             shadowTablet.setVisibility(layerFragmentsStack.isEmpty() ? View.GONE : View.VISIBLE);
@@ -6938,6 +6945,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (rightActionBarLayout != null) {
                 rightActionBarLayout.onPause();
             }
+            if (supportInfoPane != null) {
+                supportInfoPane.onPause();
+            }
             if (layersActionBarLayout != null) {
                 layersActionBarLayout.onPause();
             }
@@ -7266,6 +7276,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (AndroidUtilities.isTablet()) {
                 if (rightActionBarLayout != null) {
                     rightActionBarLayout.onResume();
+                }
+                if (supportInfoPane != null) {
+                    supportInfoPane.onResume();
                 }
                 if (layersActionBarLayout != null) {
                     layersActionBarLayout.onResume();
@@ -7755,6 +7768,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
                 if (rightActionBarLayout != null) {
                     rightActionBarLayout.animateThemedValues(theme, accentId, nightTheme, instant);
+                }
+                if (supportInfoPane != null) {
+                    supportInfoPane.animateThemedValues(theme, accentId, nightTheme, instant);
                 }
             }
         } else if (id == NotificationCenter.needShowPlayServicesAlert) {

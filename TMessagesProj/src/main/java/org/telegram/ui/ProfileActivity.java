@@ -199,6 +199,7 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.messenger.supportmode.SupportController;
 import org.telegram.ui.supportmode.SupportClaimScreens;
+import org.telegram.ui.supportmode.SupportInfoPane;
 import org.telegram.ui.supportmode.SupportNoteScreens;
 import org.telegram.ui.supportmode.SupportSettingsActivity;
 import org.telegram.ui.supportmode.SupportSettingsSearch;
@@ -2944,7 +2945,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 presentFragment(new QrShareActivity(args));
             });
         } else {
-            actionBar.setBackButtonDrawable(new BackDrawable(false));
+            actionBar.setBackButtonDrawable(SupportInfoPane.isPaneLayout(parentLayout) ? null : new BackDrawable(false));
             actionBar.getBackButton().setTranslationX(dp(2));
             ImageView backButton = actionBar.getBackButton();
             backButton.setOnLongClickListener(e -> {
@@ -2966,7 +2967,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean isInTabletRightLayout() {
-        return AndroidUtilities.isTablet() && !inBubbleMode && parentLayout != null && LaunchActivity.instance != null && parentLayout == LaunchActivity.instance.getRightActionBarLayout();
+        return AndroidUtilities.isTablet() && !inBubbleMode && parentLayout != null && LaunchActivity.instance != null && (parentLayout == LaunchActivity.instance.getRightActionBarLayout() || SupportInfoPane.isPaneLayout(parentLayout));
     }
 
     @Override
@@ -8547,7 +8548,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (hasMainTabs) {
             simpleActionBar.setBackButtonImage(R.drawable.outline_header_qr_24);
             simpleActionBar.setBackButtonContentDescription(getString(R.string.QrCode));
-        } else {
+        } else if (!SupportInfoPane.isPaneLayout(parentLayout)) {
             simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         }
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {

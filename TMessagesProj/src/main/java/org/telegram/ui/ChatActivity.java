@@ -210,6 +210,7 @@ import org.telegram.ui.supportmode.SupportChatTags;
 import org.telegram.ui.supportmode.SupportTagsRow;
 import org.telegram.ui.supportmode.SupportClaimScreens;
 import org.telegram.ui.supportmode.SupportHashtagResultsMenu;
+import org.telegram.ui.supportmode.SupportInfoPane;
 import org.telegram.ui.supportmode.SupportTemplatesComposer;
 import org.telegram.messenger.utils.FBool;
 import org.telegram.messenger.utils.PhotoUtilities;
@@ -4437,6 +4438,9 @@ public class ChatActivity extends BaseFragment implements
                 userFull = getMessagesController().getUserFull(currentUser.id);
             }
             createTopicsPanelItem(menu);
+            if (getAccountInstance().getSupportController().isActive()) {
+                SupportInfoPane.addBarItem(this, menu);
+            }
             headerItem = menu.addItem(chat_menu_options, otherIcon);
             updateTopicsPanelItem();
             headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
@@ -31469,6 +31473,9 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if (getAccountInstance().getSupportController().isActive()) {
+            SupportInfoPane.onChatChanged();
+        }
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
         if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {
@@ -31708,6 +31715,9 @@ public class ChatActivity extends BaseFragment implements
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
         SupportTemplatesComposer.close(chatActivityEnterView);
+        if (getAccountInstance().getSupportController().isActive()) {
+            SupportInfoPane.onChatChanged();
+        }
         scrolling = false;
         if (scrimPopupWindow != null) {
             scrimPopupWindow.setPauseNotifications(false);
