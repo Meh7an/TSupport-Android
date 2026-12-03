@@ -244,6 +244,7 @@ import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.bots.WebViewRequestProps;
 import org.telegram.ui.supportmode.SupportInfoPane;
 import org.telegram.ui.supportmode.SupportKeyRouter;
+import org.telegram.ui.supportmode.SupportListResizer;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -934,6 +935,17 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
                         return i;
                     });
+                }
+
+                private final SupportListResizer supportListResizer = new SupportListResizer(this);
+
+                @Override
+                public boolean dispatchTouchEvent(MotionEvent ev) {
+                    final boolean split = !tabletFullSize && layerFragmentsStack.isEmpty();
+                    if (supportListResizer.dispatch(ev, split, actionBarLayout.getView().getMeasuredWidth(), insets, e -> super.dispatchTouchEvent(e))) {
+                        return true;
+                    }
+                    return super.dispatchTouchEvent(ev) || supportListResizer.isTracking();
                 }
 
                 private boolean inLayout;

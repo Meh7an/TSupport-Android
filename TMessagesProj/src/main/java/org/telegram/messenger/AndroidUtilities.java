@@ -155,6 +155,7 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.utils.proxy.ProxySettings;
 import org.telegram.messenger.utils.CustomHtml;
 import org.telegram.messenger.utils.DebugRecordingCanvas;
+import org.telegram.messenger.supportmode.SupportListWidth;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -3147,7 +3148,8 @@ public class AndroidUtilities {
     }
 
     public static int getTabletLeftFragmentSize(final int fullWidth, final int insetLeft, final int insetRight) {
-        return insetLeft + Math.max(dp(320), (fullWidth - insetLeft - insetRight) * 35 / 100);
+        final int standard = insetLeft + Math.max(dp(320), (fullWidth - insetLeft - insetRight) * 35 / 100);
+        return SupportListWidth.leftSize(fullWidth, insetLeft, insetRight, standard);
     }
 
     public static int getPhotoSize() {
