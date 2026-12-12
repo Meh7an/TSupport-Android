@@ -12380,4 +12380,5 @@
     <string name="SupportShortcutsResetToDefaults">Reset to Defaults</string>
     <string name="SupportShortcutsResetText">Reset all support shortcuts to their defaults?</string>
     <string name="SupportShortcutsResetAction">Reset</string>
+    <string name="SupportUpdateApp">Update TSupport</string>
 </resources>
