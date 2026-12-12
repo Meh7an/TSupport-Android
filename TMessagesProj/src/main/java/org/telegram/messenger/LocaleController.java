@@ -4784,6 +4784,10 @@ public class LocaleController {
         final Context context = ApplicationLoader.applicationContext;
         String value;
 
+        if (stringRes == R.string.AppName) {
+            return context.getString(R.string.AppName);
+        }
+
         if (BuildVars.USE_CLOUD_STRINGS) {
             value = localizationExternal.getByResNameOrResId(context, key, stringRes);
             if (value != null) {
