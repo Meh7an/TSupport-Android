@@ -115,6 +115,10 @@ public final class SupportDoneButton extends View
         setShown(shows, animated);
     }
 
+    public boolean isDoneShown() {
+        return shown;
+    }
+
     public void onRecordButtonChanged() {
         if (!shown) {
             return;

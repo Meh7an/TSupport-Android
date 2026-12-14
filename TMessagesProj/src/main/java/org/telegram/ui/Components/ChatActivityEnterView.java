@@ -7311,6 +7311,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         return supportTemplates;
     }
 
+    public boolean isSupportDoneShown() {
+        return supportDone != null && supportDone.isDoneShown();
+    }
+
     public boolean isAttachInInput() {
         return attachButton != null && attachButtonAlpha > 0;
     }
