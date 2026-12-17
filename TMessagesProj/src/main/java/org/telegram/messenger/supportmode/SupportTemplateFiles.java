@@ -28,14 +28,24 @@ public final class SupportTemplateFiles extends BaseController {
     private static final String ACCOUNT_FOLDER_PREFIX = "account";
     private static final String EXPORT_MODE = "wt";
 
+    public interface RepoImportCallback {
+        void done(
+            List<SupportTemplateRepoImport.Failure> failures,
+            SupportTemplatesManager.ReloadResult result
+        );
+    }
+
+    private final SupportTemplatesFetch fetch = new SupportTemplatesHttpFetch();
     private final SupportTemplatesManager manager;
+    private final SupportTemplateRepos repos;
 
     SupportTemplateFiles(int accountNum) {
         super(accountNum);
         final SupportTemplatesNotice notice = new SupportTemplatesNotice(accountNum);
+        repos = new SupportTemplateRepos(folder(accountNum));
         manager = new SupportTemplatesManager(
             folder(accountNum),
-            new SupportTemplatesHttpFetch(),
+            fetch,
             notice::post,
             text -> FileLog.d("SupportTemplates account " + accountNum + " " + text),
             Executors.newSingleThreadExecutor(),
@@ -77,6 +87,58 @@ public final class SupportTemplateFiles extends BaseController {
 
     public void removeFile(String name) {
         manager.removeFile(name);
+    }
+
+    public List<SupportTemplateRepos.Saved> repos() {
+        return repos.list();
+    }
+
+    public boolean hasRepo(String url) {
+        return repos.contains(SupportTemplatesText.trimmed(url));
+    }
+
+    public void openRepo(String url, SupportTemplateRepoImport.OpenCallback completion) {
+        SupportTemplateRepoImport.open(fetch, url, opened -> {
+            if (opened.repo == null) {
+                AndroidUtilities.runOnUIThread(() -> completion.done(opened));
+                return;
+            }
+            Utilities.globalQueue.postRunnable(() -> {
+                try {
+                    repos.save(SupportTemplateRepos.Saved.of(opened.repo));
+                } catch (IOException e) {
+                    FileLog.e(e);
+                }
+                AndroidUtilities.runOnUIThread(() -> {
+                    postTemplatesChanged();
+                    completion.done(opened);
+                });
+            });
+        });
+    }
+
+    public void removeRepo(String url) {
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                repos.remove(url);
+            } catch (IOException e) {
+                FileLog.e(e);
+            }
+            AndroidUtilities.runOnUIThread(this::postTemplatesChanged);
+        });
+    }
+
+    public void importFromRepo(
+        List<SupportTemplateRepo.Entry> entries,
+        RepoImportCallback completion
+    ) {
+        SupportTemplateRepoImport.download(fetch, entries, (sources, failures) ->
+            manager.importFiles(sources, result -> completion.done(failures, result))
+        );
+    }
+
+    private void postTemplatesChanged() {
+        getNotificationCenter().postNotificationName(NotificationCenter.supportTemplatesDidChange);
     }
 
     public void changeFile(
@@ -141,6 +203,9 @@ public final class SupportTemplateFiles extends BaseController {
     }
 
     void close(boolean deleteFiles) {
+        if (deleteFiles) {
+            repos.close();
+        }
         manager.close(deleteFiles);
     }
 
