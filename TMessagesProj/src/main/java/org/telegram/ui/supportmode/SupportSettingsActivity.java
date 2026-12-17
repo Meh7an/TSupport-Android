@@ -53,6 +53,7 @@ public class SupportSettingsActivity extends UniversalFragment
     public static final int ID_IN_APP_NOTIFICATIONS = 17;
     private static final int ID_HIDE_PROFILE_PHOTOS = 18;
     private static final int ID_SHORTCUTS = 19;
+    public static final int ID_TEMPLATES_REPOS = 20;
     private static final int ID_PERIOD_FIRST = 100;
     private static final int ID_SWITCH_FIRST = 200;
     private static final int ID_TEMPLATE_FILE_FIRST = 1000;
@@ -226,6 +227,12 @@ public class SupportSettingsActivity extends UniversalFragment
         items.add(UItem.asButton(
             ID_TEMPLATES_IMPORT, getString(R.string.SupportTemplatesImport)
         ).accent());
+        final int repoCount = templates.repos().size();
+        items.add(UItem.asButton(
+            ID_TEMPLATES_REPOS,
+            getString(R.string.SupportTemplatesRepos),
+            repoCount == 0 ? "" : String.valueOf(repoCount)
+        ).accent());
         final int reloadTitle = state.isReloading
             ? R.string.SupportTemplatesReloading
             : R.string.SupportTemplatesReload;
@@ -312,6 +319,8 @@ public class SupportSettingsActivity extends UniversalFragment
             pickTemplateFiles();
         } else if (item.id == ID_TEMPLATES_RELOAD) {
             reloadTemplates();
+        } else if (item.id == ID_TEMPLATES_REPOS) {
+            presentFragment(new SupportTemplateReposActivity());
         } else if (item.id == ID_SHORTCUTS) {
             presentFragment(new SupportShortcutsActivity());
         } else if (item.id == ID_TEMPLATES_OWN) {

@@ -8,6 +8,7 @@ import android.text.TextUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
+import org.telegram.messenger.supportmode.SupportTemplateRepoImport;
 import org.telegram.messenger.supportmode.SupportTemplatesError;
 import org.telegram.messenger.supportmode.SupportTemplatesFileChangeError;
 import org.telegram.messenger.supportmode.SupportTemplatesLoad;
@@ -68,18 +69,55 @@ final class SupportTemplatesTexts {
         SupportTemplatesManager.ReloadResult result,
         String successText
     ) {
+        showResult(fragment, new ArrayList<>(), result, successText);
+    }
+
+    static void showRepoResult(
+        BaseFragment fragment,
+        List<SupportTemplateRepoImport.Failure> failures,
+        SupportTemplatesManager.ReloadResult result
+    ) {
+        final List<String> lines = new ArrayList<>();
+        for (SupportTemplateRepoImport.Failure failure : failures) {
+            lines.add(formatString(
+                R.string.SupportTemplatesRepoFileError,
+                failure.fileName,
+                fileChangeErrorText(failure.error)
+            ));
+        }
+        showResult(fragment, lines, result, getString(R.string.SupportTemplatesImported));
+    }
+
+    static String repoErrorText(SupportTemplateRepoImport.Opened opened) {
+        switch (opened.problem) {
+            case INVALID_URL:
+                return getString(R.string.SupportTemplatesFileErrorInvalidUrl);
+            case FETCH:
+                return fileChangeErrorText(opened.fetchError);
+            default:
+                return getString(R.string.SupportTemplatesRepoErrorNotList);
+        }
+    }
+
+    private static void showResult(
+        BaseFragment fragment,
+        List<String> failureLines,
+        SupportTemplatesManager.ReloadResult result,
+        String successText
+    ) {
         if (fragment.getParentActivity() == null || fragment.getFragmentView() == null) {
             return;
         }
         final String updated = result.updatedFiles.isEmpty() ? null : formatString(
             R.string.SupportTemplatesUpdated, TextUtils.join(NAME_SEPARATOR, result.updatedFiles)
         );
-        if (result.errors.isEmpty()) {
+        if (failureLines.isEmpty() && result.errors.isEmpty()) {
             final String text = updated == null ? successText : successText + " " + updated;
             BulletinFactory.of(fragment).createSimpleBulletin(R.raw.info, text).show();
             return;
         }
-        final List<String> lines = errorLines(result.errors);
+        final List<String> lines = new ArrayList<>(failureLines);
+        lines.addAll(errorLines(result.errors));
         if (updated != null) {
             lines.add(updated);
         }
